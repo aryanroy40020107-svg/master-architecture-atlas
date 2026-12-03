@@ -1,0 +1,478 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Master Architecture Atlas — Bidirectional Cross-Repo Symbol &amp; Multi-PDF Mapper</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; background: #0d1117; color: #c9d1d9; display: flex; flex-direction: column; height: 100vh; }
+  header { background: #161b22; padding: 12px 18px; border-bottom: 1px solid #30363d; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+  button, input, select, textarea { background: #21262d; color: #c9d1d9; border: 1px solid #30363d; border-radius: 6px; padding: 6px 10px; font-family: inherit; font-size: 12px; }
+  button { cursor: pointer; }
+  button:hover { border-color: #58a6ff; }
+  .btn-primary { border-color: #3fb950; color: #3fb950; font-weight: bold; }
+  .btn-danger { border-color: #ff7b72; color: #ff7b72; }
+  .layout { display: grid; grid-template-columns: 340px 1fr 380px; flex: 1; overflow: hidden; }
+  .pane { border-right: 1px solid #30363d; overflow-y: auto; padding: 12px; display: flex; flex-direction: column; gap: 10px; }
+  .pane:last-child { border-right: none; }
+  h3 { margin: 0 0 6px 0; font-size: 13px; color: #58a6ff; border-bottom: 1px solid #30363d; padding-bottom: 6px; }
+  .card { background: #161b22; border: 1px solid #30363d; border-radius: 6px; padding: 8px; font-size: 12px; cursor: pointer; }
+  .card:hover, .card.active { border-color: #58a6ff; background: #1f6feb18; }
+  .badge-def { background: #2ea04333; color: #3fb950; padding: 1px 6px; border-radius: 4px; font-size: 11px; }
+  .badge-ref { background: #d2992233; color: #d29922; padding: 1px 6px; border-radius: 4px; font-size: 11px; }
+  .blue-word { color: #79c0ff; font-weight: bold; }
+  .drop-zone { border: 1px dashed #58a6ff; border-radius: 6px; padding: 10px; text-align: center; color: #8b949e; }
+  a { color: #58a6ff; text-decoration: none; }
+  a:hover { text-decoration: underline; }
+</style>
+</head>
+<body>
+<header>
+  <strong style="color:#f0f6fc;">Master Architecture Atlas (Bidirectional Blue-Word &amp; Multi-PDF Mapper)</strong>
+  <button class="btn-primary" onclick="crawlIndexUrls()">Crawl GitHub Pages Index URLs</button>
+  <button onclick="loadLocalFolder()">Load Local HTML Folder</button>
+  <button onclick="exportVaultBackup()">Export Encrypted Vault (.json)</button>
+  <button onclick="document.getElementById('import-vault').click()">Import Vault</button>
+  <input type="file" id="import-vault" accept=".json" style="display:none" onchange="importVaultBackup(event)">
+  <span id="status" style="color:#8b949e;font-size:12px;">Ready</span>
+</header>
+
+<div class="layout">
+  <!-- LEFT PANE: Index Sources, Loaded Repo RAM Manager & Custom File Group Selector -->
+  <div class="pane">
+    <h3>1. Supply Front index.html URLs (1 per line)</h3>
+    <textarea id="index-urls" rows="4" placeholder="Paste GitHub Pages index.html URLs here (1 per line)..."></textarea>
+
+    <div style="display:flex;justify-content:space-between;align-items:center;">
+      <strong style="font-size:12px;color:#d29922;">Loaded Repo Trees (RAM Meter)</strong>
+      <button class="btn-danger" style="padding:2px 8px;font-size:11px;" onclick="wipeAllRepos()">Wipe All Trees</button>
+    </div>
+    <div id="loaded-repos-list" style="display:flex;flex-direction:column;gap:4px;">
+      <div style="color:#8b949e;font-size:11px;">No trees loaded in RAM.</div>
+    </div>
+
+    <h3>2. Select Files for Custom Group</h3>
+    <input type="text" id="file-filter" placeholder="Filter files (e.g. merge-ort, ffmpeg, paddle)..." oninput="renderFileList()">
+    <div style="display:flex;gap:6px;">
+      <input type="text" id="custom-group-name" placeholder="Group name (e.g. Zero-Copy-Pipelines)" style="flex:1;">
+      <button class="btn-primary" onclick="inspectCustomGroup()">Map Group</button>
+    </div>
+    <div id="file-checklist" style="display:flex;flex-direction:column;gap:4px;"></div>
+  </div>
+
+  <!-- CENTER PANE: Bidirectional File Pairs & Shared Blue Words -->
+  <div class="pane">
+    <h3>3. Bidirectional File-to-File Edges (Click Any Pair)</h3>
+    <input type="text" id="pair-filter" placeholder="Filter pairs by filename or blue symbol..." oninput="renderPairs()">
+    <div id="pairs-list" style="display:flex;flex-direction:column;gap:6px;"></div>
+
+    <h3 style="margin-top:12px;">4. Shared Blue Words (Definitions vs. References)</h3>
+    <div id="shared-words-detail" style="display:flex;flex-direction:column;gap:8px;">
+      <div style="color:#8b949e;font-size:12px;">Select a bidirectional pair above or build a custom group on the left to inspect every shared blue symbol and its DEF/REF line links.</div>
+    </div>
+  </div>
+
+  <!-- RIGHT PANE: Dual-Key Encrypted Notes & Multi-PDF Vault per Pair or Group -->
+  <div class="pane">
+    <h3>5. Pair / Group Encrypted Multi-PDF Vault</h3>
+    <div id="active-scope-label" style="color:#3fb950;font-size:12px;">Scope: global:atlas</div>
+    <small style="color:#8b949e;">Default / Master Recovery Key: <code>GATE_CS_MASTER_2026</code></small>
+    <input type="password" id="note-pass" value="GATE_CS_MASTER_2026" placeholder="Password or Master Key">
+    <textarea id="note-text" rows="8" placeholder="Write architectural synthesis notes linking this pair or custom group of files..."></textarea>
+    <div class="drop-zone">
+      Drop / Append PDFs or Diagrams for this Pair/Group:
+      <input type="file" id="note-file" accept=".pdf,image/*" multiple style="margin-top:6px;width:100%;">
+    </div>
+    <div style="display:flex;gap:6px;">
+      <button class="btn-primary" onclick="saveVault(false)">Save / Append PDFs</button>
+      <button onclick="loadVault()">Load / Decrypt</button>
+    </div>
+    <div id="attachments-list"></div>
+  </div>
+</div>
+<script>
+const MASTER_KEY = "GATE_CS_MASTER_2026";
+let ALL_FILES = {};      // key -> { repoRoot, label, url, defs: Map(sym -> [lines]), refs: Map(sym -> [lines]) }
+let ALL_PAIRS = [];      // [{ a, b, shared: [{ sym, aRole, bRole, aLines, bLines }] }]
+let SELECTED_FILES = new Set();
+let ACTIVE_SCOPE = "global:atlas";
+let currentVaultState = { text: "", attachments: [] };
+
+function setStatus(msg) {
+  document.getElementById("status").textContent = msg;
+}
+
+function ensureFileEntry(repoRoot, key, label, url) {
+  if (!ALL_FILES[key]) {
+    ALL_FILES[key] = { repoRoot, key, label, url, defs: new Map(), refs: new Map() };
+  }
+  return ALL_FILES[key];
+}
+
+function renderLoadedRepos() {
+  const counts = new Map();
+  const bytesMap = new Map();
+  for (const fe of Object.values(ALL_FILES)) {
+    counts.set(fe.repoRoot, (counts.get(fe.repoRoot) || 0) + 1);
+    const estBytes = (fe.defs.size + fe.refs.size) * 48 + fe.key.length * 2;
+    bytesMap.set(fe.repoRoot, (bytesMap.get(fe.repoRoot) || 0) + estBytes);
+  }
+  const box = document.getElementById("loaded-repos-list");
+  if (!box) return;
+  box.innerHTML = [...counts.entries()].map(([repo, cnt]) => {
+    const mb = (bytesMap.get(repo) / (1024 * 1024)).toFixed(2);
+    return `<div style="display:flex;justify-content:space-between;align-items:center;background:#161b22;border:1px solid #30363d;padding:4px 8px;border-radius:4px;font-size:11px;">` +
+      `<span><strong>${repo}</strong> (${cnt} files, ~${mb} MB RAM)</span>` +
+      `<button class="btn-danger" style="padding:1px 6px;font-size:10px;" onclick="wipeRepoTree('${repo.replace(/'/g, "\\'")}')">Wipe Tree</button></div>`;
+  }).join("") || `<div style="color:#8b949e;font-size:11px;">No trees loaded in RAM.</div>`;
+}
+
+function wipeRepoTree(repoRoot) {
+  for (const k of Object.keys(ALL_FILES)) {
+    if (ALL_FILES[k].repoRoot === repoRoot) {
+      delete ALL_FILES[k];
+      SELECTED_FILES.delete(k);
+    }
+  }
+  buildBidirectionalGraph();
+  setStatus(`Wiped tree for ${repoRoot} from RAM (encrypted PDFs preserved).`);
+}
+
+function wipeAllRepos() {
+  ALL_FILES = {};
+  ALL_PAIRS = [];
+  SELECTED_FILES.clear();
+  buildBidirectionalGraph();
+  setStatus("Wiped all repo trees from RAM (encrypted PDFs preserved).");
+}
+
+function ingestXrefObject(repoRoot, baseLabel, baseUrl, xrefObj) {
+  for (const [sym, info] of Object.entries(xrefObj || {})) {
+    for (const [f, line] of (info.defs || [])) {
+      const key = `${baseLabel} :: ${f}`;
+      const entry = ensureFileEntry(repoRoot, key, `${baseLabel}/${f}`, `${baseUrl}${f}.html`);
+      if (!entry.defs.has(sym)) entry.defs.set(sym, []);
+      entry.defs.get(sym).push(line);
+    }
+    for (const [f, line] of (info.refs || [])) {
+      const key = `${baseLabel} :: ${f}`;
+      const entry = ensureFileEntry(repoRoot, key, `${baseLabel}/${f}`, `${baseUrl}${f}.html`);
+      if (!entry.refs.has(sym)) entry.refs.set(sym, []);
+      entry.refs.get(sym).push(line);
+    }
+  }
+}
+
+async function crawlIndexUrls() {
+  const raw = document.getElementById("index-urls").value.trim();
+  if (!raw) return alert("Paste at least one GitHub Pages index.html URL first.");
+  const urls = raw.split(/\s+/).filter(Boolean);
+  setStatus("Crawling index.html & xref_index.js...");
+
+  for (const idxUrl of urls) {
+    try {
+      const res = await fetch(idxUrl);
+      const htmlText = await res.text();
+      const baseRoot = idxUrl.replace(/index\.html.*$/, "");
+      const repoName = baseRoot.split("/").filter(Boolean).pop() || "repo";
+      const tagMatches = [...htmlText.matchAll(/href="([^"\/]+)\/index\.html"/g)].map(m => m[1]);
+      const tags = [...new Set(tagMatches)];
+
+      for (const tag of tags) {
+        setStatus(`Fetching ${repoName}/${tag}/xref_index.js...`);
+        const jsRes = await fetch(`${baseRoot}${tag}/xref_index.js`);
+        if (!jsRes.ok) continue;
+        const jsText = await jsRes.text();
+        const jsonStr = jsText.replace(/^window\.XREF_INDEX\s*=\s*/, "").replace(/;\s*$/, "");
+        ingestXrefObject(repoName, `${repoName}/${tag}`, `${baseRoot}${tag}/`, JSON.parse(jsonStr));
+      }
+    } catch (e) {
+      console.error("Failed crawling", idxUrl, e);
+    }
+  }
+  buildBidirectionalGraph();
+}
+
+async function loadLocalFolder() {
+  if (!window.showDirectoryPicker) {
+    return alert("Your browser does not support showDirectoryPicker(). Use Chrome/Edge or serve locally via python3 -m http.server.");
+  }
+  try {
+    const dirHandle = await window.showDirectoryPicker();
+    const repoRoot = dirHandle.name;
+    setStatus(`Scanning local folder: ${repoRoot}...`);
+
+    async function walk(handle, prefix) {
+      for await (const [name, entry] of handle.entries()) {
+        const rel = prefix ? `${prefix}/${name}` : name;
+        if (entry.kind === "directory") {
+          await walk(entry, rel);
+        } else if (name === "xref_index.js") {
+          const file = await entry.getFile();
+          const txt = await file.text();
+          const jsonStr = txt.replace(/^window\.XREF_INDEX\s*=\s*/, "").replace(/;\s*$/, "");
+          const tagPrefix = prefix || repoRoot;
+          ingestXrefObject(repoRoot, `${repoRoot}/${tagPrefix}`, `${prefix ? prefix + "/" : ""}`, JSON.parse(jsonStr));
+        } else if (name.endsWith(".html") && name !== "index.html" && !prefix) {
+          const file = await entry.getFile();
+          const txt = await file.text();
+          const key = `${repoRoot} :: ${rel}`;
+          const fe = ensureFileEntry(repoRoot, key, `${repoRoot}/${rel}`, rel);
+          for (const m of txt.matchAll(/id="L(\d+)"[\s\S]*?<span class="(?:sym|ipc)"[^>]*>([a-zA-Z_]\w{2,})<\/span>/g)) {
+            const line = Number(m[1]), sym = m[2];
+            if (!fe.refs.has(sym)) fe.refs.set(sym, []);
+            fe.refs.get(sym).push(line);
+          }
+        }
+      }
+    }
+    await walk(dirHandle, "");
+    buildBidirectionalGraph();
+  } catch (e) {
+    if (e.name !== "AbortError") alert("Local folder read error: " + e.message);
+  }
+}
+function buildBidirectionalGraph() {
+  setStatus("Computing bidirectional file-to-file symbol intersections...");
+  const symToFiles = new Map();
+  for (const fe of Object.values(ALL_FILES)) {
+    const allSyms = new Set([...fe.defs.keys(), ...fe.refs.keys()]);
+    for (const sym of allSyms) {
+      if (!symToFiles.has(sym)) symToFiles.set(sym, []);
+      symToFiles.get(sym).push(fe.key);
+    }
+  }
+
+  const pairMap = new Map();
+  for (const [sym, fKeys] of symToFiles.entries()) {
+    if (fKeys.length < 2 || fKeys.length > 45) continue;
+    for (let i = 0; i < fKeys.length; i++) {
+      for (let j = i + 1; j < fKeys.length; j++) {
+        const [a, b] = fKeys[i] < fKeys[j] ? [fKeys[i], fKeys[j]] : [fKeys[j], fKeys[i]];
+        const pKey = `${a}|||${b}`;
+        if (!pairMap.has(pKey)) pairMap.set(pKey, { a, b, shared: [] });
+        const fa = ALL_FILES[a], fb = ALL_FILES[b];
+        pairMap.get(pKey).shared.push({
+          sym,
+          aRole: fa.defs.has(sym) ? "DEF" : "REF",
+          bRole: fb.defs.has(sym) ? "DEF" : "REF",
+          aLines: fa.defs.get(sym) || fa.refs.get(sym) || [],
+          bLines: fb.defs.get(sym) || fb.refs.get(sym) || []
+        });
+      }
+    }
+  }
+
+  ALL_PAIRS = [...pairMap.values()].sort((x, y) => y.shared.length - x.shared.length);
+  renderLoadedRepos();
+  renderFileList();
+  renderPairs();
+  setStatus(`Mapped ${Object.keys(ALL_FILES).length} files & ${ALL_PAIRS.length} bidirectional pairs`);
+}
+
+function renderFileList() {
+  const q = document.getElementById("file-filter").value.toLowerCase();
+  const box = document.getElementById("file-checklist");
+  const keys = Object.keys(ALL_FILES).filter(k => k.toLowerCase().includes(q)).slice(0, 150);
+  box.innerHTML = keys.map(k => {
+    const checked = SELECTED_FILES.has(k) ? "checked" : "";
+    return `<label style="display:flex;gap:6px;align-items:center;font-size:11px;cursor:pointer;">` +
+      `<input type="checkbox" ${checked} onchange="toggleFileSelect('${k.replace(/'/g, "\\'")}', this.checked)">` +
+      `<span title="${ALL_FILES[k].label}">${ALL_FILES[k].label}</span></label>`;
+  }).join("");
+}
+
+function toggleFileSelect(k, isChecked) {
+  if (isChecked) SELECTED_FILES.add(k); else SELECTED_FILES.delete(k);
+}
+
+function renderPairs() {
+  const q = document.getElementById("pair-filter").value.toLowerCase();
+  const box = document.getElementById("pairs-list");
+  const filtered = ALL_PAIRS.filter(p =>
+    p.a.toLowerCase().includes(q) || p.b.toLowerCase().includes(q) || p.shared.some(s => s.sym.toLowerCase().includes(q))
+  ).slice(0, 100);
+
+  box.innerHTML = filtered.map(p => {
+    const preview = p.shared.slice(0, 6).map(s => `<span class="blue-word">${s.sym}</span>`).join(", ");
+    return `<div class="card" onclick="inspectPair(${ALL_PAIRS.indexOf(p)})">` +
+      `<div><strong>${ALL_FILES[p.a].label}</strong> &harr; <strong>${ALL_FILES[p.b].label}</strong> ` +
+      `<span style="color:#3fb950;">(${p.shared.length} shared blue words)</span></div>` +
+      `<div style="color:#8b949e;margin-top:4px;">${preview}</div></div>`;
+  }).join("");
+}
+
+function inspectPair(pairIdx) {
+  const p = ALL_PAIRS[pairIdx];
+  if (!p) return;
+  const fa = ALL_FILES[p.a], fb = ALL_FILES[p.b];
+  setActiveScope(`pair:${p.a}<->${p.b}`);
+  const detail = document.getElementById("shared-words-detail");
+  detail.innerHTML = p.shared.map(s => {
+    const aBadge = s.aRole === "DEF" ? `<span class="badge-def">DEF</span>` : `<span class="badge-ref">REF</span>`;
+    const bBadge = s.bRole === "DEF" ? `<span class="badge-def">DEF</span>` : `<span class="badge-ref">REF</span>`;
+    const aLinks = s.aLines.slice(0, 5).map(l => `<a href="${fa.url}#L${l}" target="_blank">L${l}</a>`).join(", ");
+    const bLinks = s.bLines.slice(0, 5).map(l => `<a href="${fb.url}#L${l}" target="_blank">L${l}</a>`).join(", ");
+    return `<div class="card">` +
+      `<div class="blue-word" style="font-size:13px;">${s.sym}</div>` +
+      `<div style="margin-top:4px;">${aBadge} ${fa.label} (${aLinks})</div>` +
+      `<div style="margin-top:2px;">${bBadge} ${fb.label} (${bLinks})</div></div>`;
+  }).join("");
+}
+
+function inspectCustomGroup() {
+  const keys = [...SELECTED_FILES];
+  if (keys.length < 2) return alert("Check at least 2 files on the left to form a group.");
+  const gName = document.getElementById("custom-group-name").value.trim() || keys.map(k => k.split("/").pop()).join("+");
+  setActiveScope(`group:${gName}`);
+
+  const symCounts = new Map();
+  for (const k of keys) {
+    const fe = ALL_FILES[k];
+    const syms = new Set([...fe.defs.keys(), ...fe.refs.keys()]);
+    for (const s of syms) {
+      if (!symCounts.has(s)) symCounts.set(s, []);
+      symCounts.get(s).push(fe);
+    }
+  }
+  const shared = [...symCounts.entries()].filter(([_, arr]) => arr.length >= 2).sort((a, b) => b[1].length - a[1].length);
+  const detail = document.getElementById("shared-words-detail");
+  detail.innerHTML = shared.length ? shared.map(([sym, fes]) => {
+    const rows = fes.map(fe => {
+      const isDef = fe.defs.has(sym);
+      const badge = isDef ? `<span class="badge-def">DEF</span>` : `<span class="badge-ref">REF</span>`;
+      const lines = (fe.defs.get(sym) || fe.refs.get(sym) || []).slice(0, 4).map(l => `<a href="${fe.url}#L${l}" target="_blank">L${l}</a>`).join(", ");
+      return `<div>${badge} ${fe.label} (${lines})</div>`;
+    }).join("");
+    return `<div class="card"><div class="blue-word">${sym} (${fes.length}/${keys.length} files)</div>${rows}</div>`;
+  }).join("") : `<div style="color:#8b949e;">No overlapping blue symbols across all selected files, but you can still attach group PDFs/notes on the right!</div>`;
+}
+
+function setActiveScope(scope) {
+  ACTIVE_SCOPE = scope;
+  document.getElementById("active-scope-label").textContent = "Scope: " + scope;
+  loadVault(true);
+}
+// --- DUAL-KEY AES-GCM INDEXEDDB VAULT + PORTABLE BACKUP ---
+function openDB() {
+  return new Promise((res, rej) => {
+    const req = indexedDB.open("MasterAtlasPairGroupVault", 1);
+    req.onupgradeneeded = () => req.result.createObjectStore("notes");
+    req.onsuccess = () => res(req.result);
+    req.onerror = () => rej(req.error);
+  });
+}
+
+async function deriveKey(password, salt) {
+  const baseKey = await crypto.subtle.importKey("raw", new TextEncoder().encode(password), "PBKDF2", false, ["deriveKey"]);
+  return crypto.subtle.deriveKey({ name: "PBKDF2", salt, iterations: 100000, hash: "SHA-256" }, baseKey, { name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]);
+}
+
+async function encryptWithPass(password, plainBytes) {
+  const salt = crypto.getRandomValues(new Uint8Array(16));
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const key = await deriveKey(password, salt);
+  const cipher = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, plainBytes);
+  return { salt: Array.from(salt), iv: Array.from(iv), cipher: Array.from(new Uint8Array(cipher)) };
+}
+
+async function decryptWithPass(password, slot) {
+  const key = await deriveKey(password, new Uint8Array(slot.salt));
+  return crypto.subtle.decrypt({ name: "AES-GCM", iv: new Uint8Array(slot.iv) }, key, new Uint8Array(slot.cipher));
+}
+
+function renderAttachments() {
+  const list = document.getElementById("attachments-list");
+  list.innerHTML = currentVaultState.attachments.map((att, idx) => {
+    const url = URL.createObjectURL(new Blob([new Uint8Array(att.bytes)], { type: att.type || "application/pdf" }));
+    return `<div style="display:flex;justify-content:space-between;align-items:center;margin-top:6px;background:#0d1117;padding:4px 8px;border-radius:4px;border:1px solid #30363d;">` +
+      `<a href="${url}" download="${att.name}" target="_blank">${att.name}</a>` +
+      `<button class="btn-danger" style="padding:1px 6px;" onclick="removeAttachment(${idx})">✕</button></div>`;
+  }).join("");
+}
+
+async function removeAttachment(idx) {
+  currentVaultState.attachments.splice(idx, 1);
+  renderAttachments();
+  await saveVault(true);
+}
+
+async function saveVault(skipFiles = false) {
+  const pass = document.getElementById("note-pass").value.trim() || MASTER_KEY;
+  currentVaultState.text = document.getElementById("note-text").value;
+  if (!skipFiles) {
+    const inp = document.getElementById("note-file");
+    for (const f of inp.files) {
+      const buf = await f.arrayBuffer();
+      currentVaultState.attachments.push({ name: f.name, type: f.type, bytes: Array.from(new Uint8Array(buf)) });
+    }
+    inp.value = "";
+  }
+  const plainBytes = new TextEncoder().encode(JSON.stringify(currentVaultState));
+  const userSlot = await encryptWithPass(pass, plainBytes);
+  const masterSlot = await encryptWithPass(MASTER_KEY, plainBytes);
+  const db = await openDB();
+  db.transaction("notes", "readwrite").objectStore("notes").put({ userSlot, masterSlot }, ACTIVE_SCOPE);
+  renderAttachments();
+  setStatus("Saved encrypted notes & PDFs for " + ACTIVE_SCOPE);
+}
+
+async function loadVault(silent = false) {
+  const pass = document.getElementById("note-pass").value.trim() || MASTER_KEY;
+  const db = await openDB();
+  const req = db.transaction("notes", "readonly").objectStore("notes").get(ACTIVE_SCOPE);
+  req.onsuccess = async () => {
+    if (!req.result) {
+      currentVaultState = { text: "", attachments: [] };
+      document.getElementById("note-text").value = "";
+      renderAttachments();
+      if (!silent) alert("No saved notes/PDFs for this pair or group yet.");
+      return;
+    }
+    try {
+      let plain;
+      try { plain = await decryptWithPass(pass, req.result.userSlot); }
+      catch (_) { plain = await decryptWithPass(pass, req.result.masterSlot); }
+      currentVaultState = JSON.parse(new TextDecoder().decode(plain));
+      document.getElementById("note-text").value = currentVaultState.text || "";
+      renderAttachments();
+    } catch (e) {
+      if (!silent) alert("Wrong password. Master Key: GATE_CS_MASTER_2026");
+    }
+  };
+}
+
+async function exportVaultBackup() {
+  const db = await openDB();
+  const store = db.transaction("notes", "readonly").objectStore("notes");
+  const all = {};
+  const cursorReq = store.openCursor();
+  cursorReq.onsuccess = e => {
+    const cur = e.target.result;
+    if (cur) { all[cur.key] = cur.value; cur.continue(); }
+    else {
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(new Blob([JSON.stringify(all)], { type: "application/json" }));
+      a.download = "master-atlas-encrypted-vault.json";
+      a.click();
+    }
+  };
+}
+
+function importVaultBackup(ev) {
+  const file = ev.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = async () => {
+    const data = JSON.parse(reader.result);
+    const db = await openDB();
+    const tx = db.transaction("notes", "readwrite");
+    const store = tx.objectStore("notes");
+    for (const [k, v] of Object.entries(data)) store.put(v, k);
+    alert("Imported encrypted vault backup! Click Load / Decrypt on any pair or group.");
+  };
+  reader.readAsText(file);
+}
+</script>
+</body>
+</html>
