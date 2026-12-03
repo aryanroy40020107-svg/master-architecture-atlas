@@ -2,87 +2,103 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Master Architecture Atlas — Technical Architecture &amp; User Guide</title>
+<title>Master Architecture Atlas — Complete Technical &amp; Operational Manual</title>
 <style>
-  body { background: #0d1117; color: #c9d1d9; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; line-height: 1.65; max-width: 980px; margin: 0 auto; padding: 32px 20px; }
+  body { background: #0d1117; color: #c9d1d9; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; line-height: 1.65; max-width: 1040px; margin: 0 auto; padding: 32px 20px; }
   h1, h2, h3 { color: #f0f6fc; border-bottom: 1px solid #30363d; padding-bottom: 6px; }
   h1 { color: #58a6ff; }
-  h2 { color: #3fb950; margin-top: 28px; }
+  h2 { color: #3fb950; margin-top: 32px; }
+  h3 { color: #d29922; border-bottom: none; margin-top: 18px; }
   .card { background: #161b22; border: 1px solid #30363d; border-radius: 8px; padding: 16px; margin: 14px 0; }
   code { background: #21262d; color: #79c0ff; padding: 2px 6px; border-radius: 4px; font-size: 13px; }
   table { width: 100%; border-collapse: collapse; margin: 14px 0; background: #161b22; border: 1px solid #30363d; }
-  th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid #30363d; font-size: 13px; }
+  th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid #30363d; font-size: 13px; vertical-align: top; }
   th { background: #21262d; color: #f0f6fc; }
-  .warn { border-left: 4px solid #d29922; background: #d2992218; padding: 10px 14px; border-radius: 4px; }
-  .ok { border-left: 4px solid #3fb950; background: #2ea04318; padding: 10px 14px; border-radius: 4px; }
+  .warn { border-left: 4px solid #d29922; background: #d2992218; padding: 10px 14px; border-radius: 4px; margin: 12px 0; }
+  .ok { border-left: 4px solid #3fb950; background: #2ea04318; padding: 10px 14px; border-radius: 4px; margin: 12px 0; }
+  ul, ol { padding-left: 22px; }
+  li { margin-bottom: 6px; }
 </style>
 </head>
 <body>
 
   <p><a href="index.html" style="color:#58a6ff;text-decoration:none;font-weight:bold;">&larr; Back to Master Architecture Atlas</a></p>
-  <h1>Master Architecture Atlas — Complete Technical &amp; Operational Guide</h1>
+  <h1>Master Architecture Atlas — Complete Technical &amp; Operational Manual</h1>
   <p style="font-family:sans-serif;color:#8b949e;">
-    Zero-backend, client-side cross-repository bidirectional symbol mapper, deterministic file-group organizer, and Dual-Key AES-256-GCM encrypted multi-PDF vault.
+    Comprehensive reference for how <strong>Master Architecture Atlas</strong> ingests repositories, computes unique bidirectional symbol graphs, synchronizes sliders and range inputs, persists URLs and local folder handles, and encrypts/sweeps PDFs and diagrams across all your Explorer repositories.
   </p>
 
   <h2>1. Three-Layer Storage Architecture (What Clears vs. What Persists)</h2>
   <table>
     <thead>
-      <tr><th>Data Type</th><th>Storage Engine</th><th>Survives Refresh?</th><th>How to Clear or Backup</th></tr>
+      <tr><th>Data Layer</th><th>Storage Technology</th><th>Behavior on Tab Refresh</th><th>Manual Control &amp; Backup</th></tr>
     </thead>
     <tbody>
       <tr>
-        <td><strong>Crawled File Trees &amp; Bidirectional Pairs</strong><br>(<code>ALL_FILES</code>, <code>ALL_PAIRS</code>)</td>
-        <td><strong>Temporary Browser RAM</strong><br>(In-Memory JS Maps)</td>
-        <td><strong>Cleared on refresh</strong> unless <em>Auto-Save &amp; Reload URLs</em> is ticked</td>
-        <td>Click <strong>Wipe Tree</strong> per repo or <strong>Wipe All Trees</strong> in Room 1 to free RAM immediately.</td>
+        <td><strong>1. Active Symbol Graph</strong><br>(<code>ALL_FILES</code>, <code>ALL_PAIRS</code>)</td>
+        <td><strong>Volatile Browser RAM</strong><br>(JavaScript Maps &amp; Arrays)</td>
+        <td><strong>Cleared on refresh</strong> unless <em>Auto-Save &amp; Reload URLs</em> is checked.</td>
+        <td>Use <strong>Wipe Tree</strong> next to any repo in Room 1 to free RAM for one repo, or <strong>Wipe All Trees</strong> to reset RAM completely.</td>
       </tr>
       <tr>
-        <td><strong>GitHub Pages <code>index.html</code> URLs</strong></td>
-        <td><strong>Browser <code>localStorage</code></strong><br>(<code>MasterAtlas_SavedIndexUrls</code>)</td>
-        <td><strong>Yes</strong> when <em>Auto-Save &amp; Reload URLs on Refresh</em> is ticked</td>
-        <td>Uncheck <strong>Auto-Save &amp; Reload URLs on Refresh</strong> to wipe saved URLs on next refresh.</td>
+        <td><strong>2. GitHub Pages URLs &amp; Local Folder Handles</strong></td>
+        <td><strong><code>localStorage</code></strong> (URLs) +<br><strong><code>IndexedDB</code> <code>handles</code> store</strong> (Local Folders)</td>
+        <td><strong>URLs auto-reload</strong> if <em>Auto-Save &amp; Reload URLs</em> is checked.<br><strong>Local folders</strong> require clicking <em>Re-Open Previously Picked Local Folders</em> inside the &#128269; popup due to browser security rules.</td>
+        <td>Unchecking <em>Auto-Save &amp; Reload URLs</em> deletes saved URLs from <code>localStorage</code> immediately.</td>
       </tr>
       <tr>
-        <td><strong>Encrypted Notes &amp; Attached PDFs / Images</strong></td>
-        <td><strong>Permanent Disk <code>IndexedDB</code></strong><br>(<code>MasterAtlasPairGroupVault</code>)</td>
-        <td><strong>Always Yes</strong> (survives refresh, reboot &amp; repo wipes)</td>
-        <td>Click <strong>Export Encrypted Vault (.json)</strong> for portable offline backups; <strong>Import Vault</strong> merges backups anytime.</td>
+        <td><strong>3. Encrypted Notes, PDFs &amp; Diagrams</strong></td>
+        <td><strong>Persistent Disk <code>IndexedDB</code></strong><br>(<code>MasterAtlasPairGroupVault</code> + all legacy repo vaults on the same origin)</td>
+        <td><strong>Always Preserved</strong> across refreshes, browser restarts, PC reboots, and repo tree wipes.</td>
+        <td>Use <strong>Export Vault (.json)</strong> to download a portable encrypted backup file; use <strong>Import Vault</strong> to merge backups anytime.</td>
       </tr>
     </tbody>
   </table>
 
-  <h2>2. How On-the-Fly Bidirectional Mapping Works</h2>
-  <div class="card">
-    <p><strong>Online Mode (GitHub Pages Explorers):</strong> Paste root <code>https://&lt;user&gt;.github.io/&lt;repo&gt;/index.html</code> URLs (or direct milestone URLs like <code>.../roc-1.9.2/index.html</code>). The crawler fetches each milestone's compact <code>xref_index.js</code> symbol table (or parses <code>&lt;span class="sym"&gt;</code> tags directly if <code>xref_index.js</code> is absent).</p>
-    <p><strong>Offline Local Folder Mode (NetSurf, Blender, etc.):</strong> Click <strong>Load Local HTML Folder</strong> using Chrome/Edge's File System Access API (<code>showDirectoryPicker()</code>). It walks your local directory tree in RAM without uploading anything and builds the exact same bidirectional symbol graph.</p>
-    <p><strong>Intersection Engine:</strong> Every symbol defined or referenced across 2 to 45 files generates bidirectional edges (<code>File A &harr; File B</code>) ranked by shared blue-word count. Range sliders render 100–500 items per slice so even 300,000+ pairs never freeze your browser.</p>
-  </div>
+  <h2>2. Room-by-Room UI &amp; Interaction Manual</h2>
 
-  <h2>3. Deterministic File Numbering &amp; Custom Group Keys</h2>
-  <div class="card">
-    <ul>
-      <li><strong>Alphabetical Canonical Ordering:</strong> Every loaded file list is strictly sorted alphabetically (<code>SORTED_FILE_KEYS</code>) so sequence numbers (<code>#1</code>, <code>#100</code>, <code>#500</code>) are deterministic for a given set of loaded repos.</li>
-      <li><strong>Content-Addressed Vault Keys:</strong> Custom groups are locked in IndexedDB under their exact sorted file paths (<code>group_files:repoA/file1|repoB/file2</code>), while your <strong>Custom Group Name</strong> and <strong>Sequence Numbers (<code>#100+#500</code>)</strong> are stored as searchable metadata.</li>
-      <li><strong>Zero Detachment Guarantee:</strong> Even if you load 10,000+ new files or wipe other repos later, your saved PDFs and notes remain permanently bound to those exact files.</li>
-    </ul>
-  </div>
+  <h3>Top Control Bar</h3>
+  <ul>
+    <li><strong>&#128269; Add Index URL / Local Folder:</strong> Opens the source modal where you can paste root or milestone <code>index.html</code> URLs (one per line), pick a local offline HTML directory (NetSurf, Blender, etc.), or re-open previously saved local folder handles.</li>
+    <li><strong>&#128194; Load All PDFs / Images (All Repos):</strong> Sweeps every IndexedDB vault database on your GitHub Pages origin (<code>CompilerVault</code>, <code>LinuxKernelVault</code>, <code>RocmExplorerVault</code>, <code>AsyncQuicPacketVault</code>, <code>CryptoPqcMegaVault</code>, <code>BaiduVisionOcrOffloadVault</code>, <code>SocialGitMarketplaceMediaVault</code>, and <code>MasterAtlasPairGroupVault</code>), decrypts attachments using your custom password with automatic fallback to <code>GATE_CS_MASTER_2026</code>, and opens a unified searchable media gallery with file size, vault name, scope, and saved timestamp.</li>
+    <li><strong>Auto-Save &amp; Reload URLs Checkbox:</strong> Persists your pasted <code>index.html</code> URLs in <code>localStorage</code> and automatically crawls them whenever you open or refresh the page.</li>
+  </ul>
 
-  <h2>4. Dual-Key AES-256-GCM Encryption &amp; PDF Append Rules</h2>
+  <h3>Room 1 (Left Pane): RAM Meter &amp; Deterministic Custom Group Builder</h3>
+  <ul>
+    <li><strong>Loaded Repo Trees (RAM Meter):</strong> Displays every currently loaded repository, its indexed file count, estimated RAM footprint in MB, and an individual <strong>Wipe Tree</strong> button. Wiping a tree removes its files and pairs from RAM while leaving all saved PDFs/notes untouched.</li>
+    <li><strong>Deterministic File Numbering (<code>#1, #2, #3...</code>):</strong> All loaded files are strictly sorted alphabetically (<code>SORTED_FILE_KEYS</code>) before numbering so sequence IDs remain predictable across a given set of loaded repos.</li>
+    <li><strong>Two-Way Synced Range Controls:</strong> Type exact Lower Limit and Upper Limit numbers into the number boxes to jump directly to any slice (e.g., <code>150</code> to <code>300</code>) and automatically move the slider—or drag the slider to shift the window smoothly without freezing the DOM.</li>
+    <li><strong>Cross-Window Selection Memory:</strong> Checked files are stored in <code>SELECTED_FILES</code>. You can check <code>#100</code>, scrub to <code>#500</code> and check another, scrub to <code>#700</code> and check a third, enter an optional <strong>Custom Group Name</strong>, and click <strong>Map Group</strong>.</li>
+  </ul>
+
+  <h3>Room 2 (Center Pane): Bidirectional Edges &amp; Single-Keyword Spotlight</h3>
+  <ul>
+    <li><strong>Unique Bidirectional Pair Ranks (<code>#1, #2, #3...</code>):</strong> Every file pair is canonicalized as <code>min(A, B) &harr; max(A, B)</code> inside a deduplicated <code>Map</code>, then sorted strictly by: (1) shared blue-word count descending, (2) File A path ascending, and (3) File B path ascending. Because this total order has zero ties, every pair rank number is mathematically unique.</li>
+    <li><strong>Focused Single-Keyword Spotlight:</strong> Clicking any pair (or clicking <strong>Map Group</strong>) displays a compact bar of clickable blue keyword pills. Clicking <strong>one</strong> blue keyword pill expands <strong>only</strong> that keyword's Definitions and References card—pinning your <code>&#9733; CHOSEN PAIR</code> lines at the top with a bright highlight, followed by all global <code>Definitions (N)</code> and <code>References (M)</code> across all loaded repos.</li>
+  </ul>
+
+  <h3>Room 3 (Right Pane): Saved Vault Browser &amp; Dual-Key Encrypted Multi-PDF Desk</h3>
+  <ul>
+    <li><strong>4B. Saved Vault Groups &amp; Pairs:</strong> Lets you search and reopen any previously saved pair or custom group by its <strong>Custom Group Name</strong>, <strong>File Name</strong>, or <strong>Sequence Number (<code>#100+#500</code>)</strong>—even before loading any repos into RAM.</li>
+    <li><strong>Content-Addressed Group Keys:</strong> Custom groups are stored in IndexedDB under their canonical sorted file paths (<code>group_files:repoA/f1|repoB/f2</code>) alongside searchable metadata (<code>customName</code>, <code>seqLabel</code>, <code>filesLabel</code>, <code>savedAt</code>). Even if you load 10,000+ files or wipe repos later, your saved PDFs never detach from their target files.</li>
+  </ul>
+
+  <h2>3. Dual-Key AES-256-GCM Encryption &amp; PDF Append Rules</h2>
   <div class="ok">
-    <strong>Strictly Appending:</strong> Clicking <strong>Save / Append PDFs</strong> pushes newly chosen PDFs or diagrams onto the existing <code>attachments</code> array for that pair/group. Old PDFs are <strong>never</strong> deleted unless you click the red <code>&times;</code> button next to a specific file.
+    <strong>Strictly Appending Behavior:</strong> Clicking <strong>Save / Append PDFs</strong> pushes newly selected PDFs or diagrams onto the existing <code>attachments</code> array for the active scope. Previously saved PDFs are <strong>never</strong> overwritten or deleted unless you explicitly click the red <code>&times;</code> button next to an individual attachment.
   </div>
   <div class="card">
-    <p><strong>Dual-Slot Cryptographic Envelope:</strong> Every note + PDF bundle is encrypted twice using <strong>PBKDF2 (100,000 SHA-256 iterations) + AES-256-GCM</strong>:</p>
+    <p><strong>How Dual-Key &amp; Legacy Decryption Works:</strong></p>
     <ol>
-      <li><code>userSlot</code> — encrypted with whatever password you typed into the password box.</li>
-      <li><code>masterSlot</code> — encrypted simultaneously with your Master Recovery Key (<code>GATE_CS_MASTER_2026</code>), guaranteeing you can always recover your PDFs even if you forget a custom password.</li>
+      <li>Every new save encrypts your notes + attachments twice with <strong>PBKDF2 (100,000 SHA-256 iterations) + AES-256-GCM</strong>: once with your typed password (<code>userSlot</code>) and once with <code>GATE_CS_MASTER_2026</code> (<code>masterSlot</code>).</li>
+      <li>When loading a record or running <strong>&#128194; Load All PDFs / Images</strong>, the decryptor automatically tries your custom password first, then falls back to <code>GATE_CS_MASTER_2026</code>, and seamlessly supports both modern dual-slot records and legacy single-slot records (<code>{ salt, iv, cipher }</code>).</li>
     </ol>
   </div>
 
-  <h2>5. Quick Step-by-Step Workflow</h2>
   <div class="warn">
-    <strong>Best Practice Before Appending PDFs:</strong> Always select your pair/group (or click it in <strong>4B. Saved Vault Groups &amp; Pairs</strong>) so existing attachments load first, then attach new PDFs and click <strong>Save / Append PDFs</strong>. Periodically click <strong>Export Encrypted Vault (.json)</strong> to keep an external disk backup.
+  <div class="warn">
+    <strong>Safe Workflow Tip:</strong> Always select your pair/group (or click it in <strong>4B. Saved Vault Groups &amp; Pairs</strong>) so existing attachments load into memory before attaching new PDFs and clicking <strong>Save / Append PDFs</strong>. Periodically click <strong>Export Vault (.json)</strong> to keep an external disk backup.
   </div>
 
 </body>
