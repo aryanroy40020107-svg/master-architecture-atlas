@@ -39,7 +39,10 @@
     <input type="checkbox" id="autosave-urls-chk" onchange="toggleAutoSaveUrls(this.checked)">
     Auto-Save &amp; Reload URLs
   </label>
+  <button class="btn-accent" onclick="openStatsLab()" style="border-color:#3fb950;color:#3fb950;">📊 Coupling Stats &amp; Decay Lab</button>
+  <button id="spectrum-toggle-btn" onclick="toggleSpectrumTint()" title="Gradual math-calibrated color spectrum on pair cards">🎨 Spectrum Tint: OFF</button>
   <a href="guide.html" target="_blank" style="background:#1f6feb22;border:1px solid #58a6ff;color:#58a6ff;padding:5px 9px;border-radius:6px;font-size:12px;font-weight:bold;text-decoration:none;">Guide</a>
+
   <span id="status" style="color:#8b949e;font-size:12px;">Ready</span>
 </header>
 <div class="layout">
@@ -523,14 +526,31 @@ function renderPairs() {
              oninput="updatePairRange(this.value, Number(this.value) + ${winSpan - 1}, ${total})">
     </div>`;
 
+  const sMax = total ? filtered[0].p.shared.length : 1;
+  const sMin = total ? filtered[total - 1].p.shared.length : 0;
+  const halfIdx = total ? filtered.findIndex(item => item.p.shared.length <= sMax * 0.5) : -1;
+  const rHalf = halfIdx >= 0 ? halfIdx + 1 : Math.max(1, Math.round(total * 0.5));
+  const gamma = Math.max(0.35, Math.min(1.6, Math.log(2) / Math.log(1 + rHalf / Math.max(1, total))));
+
   box.innerHTML = controls + shown.map(({ p, rank }) => {
     const preview = p.shared.slice(0, 6).map(symObj => `<span class="blue-word">${symObj.sym}</span>`).join(", ");
-    return `<div class="card" onclick="inspectPair(${rank - 1})">` +
+    let cardStyle = "";
+    if (window.SPECTRUM_TINT_ON && total > 0) {
+      const norm = sMax > sMin ? (p.shared.length - sMin) / (sMax - sMin) : 1;
+      const u = Math.pow(Math.max(0, Math.min(1, norm)), gamma);
+      const hue = Math.round(28 + u * 124);       // 152 (vivid emerald) -> 28 (muted ochre-brown)
+      const sat = Math.round(14 + u * 72);        // 86% saturation at top -> 14% dull at bottom
+      const light = Math.round(22 + u * 30);      // 52% bright at top -> 22% dim at bottom
+      const bgAlpha = (0.04 + u * 0.14).toFixed(3);
+      cardStyle = `style="border-left:4px solid hsl(${hue},${sat}%,${light}%);background:hsla(${hue},${sat}%,${light}%,${bgAlpha});opacity:${(0.68 + u * 0.32).toFixed(2)};"`;
+    }
+    return `<div class="card" ${cardStyle} onclick="inspectPair(${rank - 1})">` +
       `<div><span style="color:#d29922;font-weight:bold;">#${rank}</span> <strong>${ALL_FILES[p.a].label}</strong> &harr; <strong>${ALL_FILES[p.b].label}</strong> ` +
       `<span style="color:#3fb950;">(${p.shared.length} shared blue words)</span></div>` +
       `<div style="color:#8b949e;margin-top:4px;">${preview}</div></div>`;
   }).join("");
 }
+
 function renderSharedKeywordBar(activeSym = null) {
   const detail = document.getElementById("shared-words-detail");
   if (!CURRENT_SHARED_SYMS.length) {
@@ -995,5 +1015,369 @@ window.addEventListener("DOMContentLoaded", () => {
   }
 });
 </script>
+
+<!-- Full-Screen Translucent Glassmorphic Coupling Stats & Decay Lab -->
+<div id="stats-lab-overlay" style="display:none;position:fixed;inset:0;z-index:200;background:rgba(13,17,23,0.82);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);overflow-y:auto;padding:20px;color:#c9d1d9;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;">
+  <div style="max-width:1360px;margin:auto;background:rgba(22,27,34,0.88);border:1px solid #30363d;border-radius:12px;padding:18px;box-shadow:0 20px 60px rgba(0,0,0,0.75);">
+    <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;border-bottom:1px solid #30363d;padding-bottom:12px;">
+      <div>
+        <strong style="font-size:16px;color:#f0f6fc;">📊 Statistical Coupling &amp; Nuclear-Decay Horizon Lab</strong>
+        <span id="stats-global-summary" style="margin-left:10px;font-size:12px;color:#58a6ff;"></span>
+      </div>
+      <div style="display:flex;gap:8px;align-items:center;">
+        <button onclick="document.getElementById('stats-guide-box').style.display = document.getElementById('stats-guide-box').style.display === 'none' ? 'block' : 'none'" style="border-color:#58a6ff;color:#58a6ff;">📖 Math &amp; Stats Guide</button>
+        <button onclick="closeStatsLab()" style="border-color:#ff7b72;color:#ff7b72;font-weight:bold;">✕ Close (Esc)</button>
+      </div>
+    </div>
+
+    <!-- Built-in Pop-out Math & Caveats Guide -->
+    <div id="stats-guide-box" style="display:none;margin-top:12px;background:rgba(13,17,23,0.92);border:1px solid #58a6ff;border-radius:8px;padding:14px;font-family:sans-serif;font-size:13px;line-height:1.55;">
+      <strong style="color:#58a6ff;">Mathematical Model &amp; Confidence Guardrails:</strong>
+      <ul style="margin:6px 0 0 18px;padding:0;">
+        <li><strong>Graph Coupling Density (&rho;<sub>graph</sub>):</strong> <code>2M / [N(N&minus;1)] &times; 100%</code> across <code>N</code> loaded files and <code>M</code> realized pairs.</li>
+        <li><strong>Coupling Half-Life (r<sub>1/2</sub>) &amp; Quarter-Life (r<sub>1/4</sub>):</strong> Rank where shared symbols drop to <code>&le;50%</code> and <code>&le;25%</code> of peak <code>S(1)</code>. Small <code>r<sub>1/2</sub></code> = tightly concentrated core nucleus; large <code>r<sub>1/2</sub></code> = broad shared vocabulary.</li>
+        <li><strong>Log-Log Power-Law Slope (&alpha;) &amp; R&sup2;:</strong> Fits <code>ln S(r) = ln C &minus; &alpha; ln r</code> over slider window <code>[1 .. R<sub>win</sub>]</code>. Steep <code>&alpha; &ge; 0.65</code> = modular isolation; gentle <code>&alpha; &le; 0.35</code> = dense coupling. <code>R&sup2; &ge; 0.85</code> = smooth hierarchy; low <code>R&sup2;</code> = sharp subsystem cliffs.</li>
+        <li><strong>Jaccard (J) &amp; Hypergeometric Z-Score Confidence:</strong> Guards against large-file coincidence! <code>Z = (|W<sub>A</sub>&cap;W<sub>B</sub>| &minus; &mu;<sub>rand</sub>) / &sigma;<sub>rand</sub></code> where <code>&mu;<sub>rand</sub> = |W<sub>A</sub>|&middot;|W<sub>B</sub>|/V</code>. <code>Z &ge; 5.0</code> (&gt;99.9999% confidence) confirms genuine architectural coupling; <code>Z &lt; 2.5</code> warns of size-biased boilerplate noise.</li>
+      </ul>
+    </div>
+
+    <!-- Branch Trees & Scope Controls -->
+    <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:12px;background:rgba(13,17,23,0.65);padding:10px;border-radius:8px;border:1px solid #30363d;">
+      <label style="font-size:12px;">Scope:
+        <select id="stats-scope-select" onchange="recomputeStatsLab()">
+          <option value="all">All Loaded Pairs (Intra + Cross-Repo)</option>
+          <option value="intra">Intra-Repo Only (Same Tree)</option>
+          <option value="cross">Cross-Repo Bridges Only (Different Trees)</option>
+        </select>
+      </label>
+      <label style="font-size:12px;">Branch / Tree Filter:
+        <select id="stats-tree-select" onchange="recomputeStatsLab()">
+          <option value="__ALL__">All Active Trees</option>
+        </select>
+      </label>
+      <button id="stats-play-btn" onclick="toggleStatsPlayback()" style="border-color:#3fb950;color:#3fb950;font-weight:bold;">▶ Play Sweep (Space / K)</button>
+      <div style="flex:1;min-width:240px;display:flex;align-items:center;gap:8px;">
+        <span style="font-size:12px;white-space:nowrap;">Horizon R<sub>win</sub>: <strong id="stats-win-label" style="color:#d29922;">100</strong></span>
+        <input type="range" id="stats-win-slider" min="10" max="500" value="100" style="flex:1;" oninput="onStatsSliderMove(this.value)">
+      </div>
+    </div>
+
+    <!-- Active Trees Pills -->
+    <div id="stats-tree-pills" style="display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;"></div>
+
+    <!-- Metric Cards -->
+    <div id="stats-metrics-grid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(195px,1fr));gap:10px;margin-top:12px;"></div>
+
+    <!-- Dual Interactive Canvas Plots -->
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:14px;">
+      <div style="background:rgba(13,17,23,0.75);border:1px solid #30363d;border-radius:8px;padding:10px;">
+        <div style="font-size:12px;color:#8b949e;margin-bottom:6px;">Rank-Decay Curve S(r) vs. Power-Law Fit (Dashed: Half-Life r<sub>1/2</sub> &amp; r<sub>1/4</sub>)</div>
+        <canvas id="stats-decay-canvas" width="600" height="270" style="width:100%;height:270px;display:block;"></canvas>
+      </div>
+      <div style="background:rgba(13,17,23,0.75);border:1px solid #30363d;border-radius:8px;padding:10px;">
+        <div style="font-size:12px;color:#8b949e;margin-bottom:6px;">Confidence Scatter: Jaccard J vs. Z-Score (Click any dot to inspect pair underneath!)</div>
+        <canvas id="stats-scatter-canvas" width="600" height="270" style="width:100%;height:270px;display:block;cursor:pointer;"></canvas>
+      </div>
+    </div>
+
+    <!-- Diagnostic Verdict Banner -->
+    <div id="stats-verdict-box" style="margin-top:12px;padding:10px 14px;border-radius:8px;background:rgba(31,111,235,0.12);border:1px solid #1f6feb;font-family:sans-serif;font-size:13px;line-height:1.5;"></div>
+  </div>
+</div>
+<script>
+window.SPECTRUM_TINT_ON = false;
+let STATS_PLAY_TIMER = null;
+let STATS_FILTERED_CACHE = [];
+let STATS_SCATTER_POINTS = [];
+let FILE_VOCAB_SIZE = {};
+let TOTAL_VOCAB_V = 1;
+
+function toggleSpectrumTint() {
+  window.SPECTRUM_TINT_ON = !window.SPECTRUM_TINT_ON;
+  const btn = document.getElementById("spectrum-toggle-btn");
+  if (btn) {
+    btn.textContent = `🎨 Spectrum Tint: ${window.SPECTRUM_TINT_ON ? "ON" : "OFF"}`;
+    btn.style.borderColor = window.SPECTRUM_TINT_ON ? "#3fb950" : "#30363d";
+    btn.style.color = window.SPECTRUM_TINT_ON ? "#3fb950" : "#c9d1d9";
+  }
+  renderPairs();
+}
+
+function getTreeName(fileKey) {
+  const lbl = (ALL_FILES[fileKey] && ALL_FILES[fileKey].label) || fileKey;
+  const parts = lbl.split("/");
+  return parts.length >= 2 ? `${parts[0]}/${parts[1]}` : parts[0];
+}
+
+function buildVocabSizes() {
+  const vocabSets = {};
+  const globalVocab = new Set();
+  ALL_PAIRS.forEach(p => {
+    if (!vocabSets[p.a]) vocabSets[p.a] = new Set();
+    if (!vocabSets[p.b]) vocabSets[p.b] = new Set();
+    p.shared.forEach(s => {
+      vocabSets[p.a].add(s.sym);
+      vocabSets[p.b].add(s.sym);
+      globalVocab.add(s.sym);
+    });
+  });
+  FILE_VOCAB_SIZE = {};
+  Object.keys(ALL_FILES).forEach(k => {
+    FILE_VOCAB_SIZE[k] = vocabSets[k] ? Math.max(1, vocabSets[k].size) : 1;
+  });
+  TOTAL_VOCAB_V = Math.max(10, globalVocab.size);
+}
+function openStatsLab() {
+  if (!ALL_PAIRS || !ALL_PAIRS.length) {
+    alert("Crawl at least one index URL or upload a local folder first so pairs exist to analyze!");
+    return;
+  }
+  buildVocabSizes();
+  const treeMap = new Map();
+  Object.keys(ALL_FILES).forEach((k, idx) => {
+    const t = getTreeName(k);
+    if (!treeMap.has(t)) treeMap.set(t, { min: idx + 1, max: idx + 1, count: 0 });
+    const entry = treeMap.get(t);
+    entry.max = idx + 1;
+    entry.count++;
+  });
+
+  const sel = document.getElementById("stats-tree-select");
+  const prevVal = sel.value;
+  sel.innerHTML = `<option value="__ALL__">All Active Trees (${treeMap.size})</option>` +
+    Array.from(treeMap.entries()).map(([t, info]) => `<option value="${t}">${t} (#${info.min}..#${info.max}, ${info.count} files)</option>`).join("");
+  if (Array.from(sel.options).some(o => o.value === prevVal)) sel.value = prevVal;
+
+  document.getElementById("stats-tree-pills").innerHTML = Array.from(treeMap.entries()).map(([t, info]) =>
+    `<span style="background:#1f6feb22;border:1px solid #30363d;color:#79c0ff;padding:3px 9px;border-radius:12px;font-size:11px;">` +
+    `<strong>${t}</strong> &bull; #${info.min}&ndash;#${info.max} (${info.count} files)</span>`
+  ).join("");
+
+  document.getElementById("stats-lab-overlay").style.display = "block";
+  recomputeStatsLab();
+  setTimeout(() => document.getElementById("stats-win-slider").focus(), 40);
+}
+
+function closeStatsLab() {
+  if (STATS_PLAY_TIMER) {
+    clearInterval(STATS_PLAY_TIMER);
+    STATS_PLAY_TIMER = null;
+    document.getElementById("stats-play-btn").textContent = "▶ Play Sweep (Space / K)";
+  }
+  document.getElementById("stats-lab-overlay").style.display = "none";
+}
+
+function toggleStatsPlayback() {
+  const btn = document.getElementById("stats-play-btn");
+  const slider = document.getElementById("stats-win-slider");
+  if (STATS_PLAY_TIMER) {
+    clearInterval(STATS_PLAY_TIMER);
+    STATS_PLAY_TIMER = null;
+    btn.textContent = "▶ Play Sweep (Space / K)";
+    return;
+  }
+  btn.textContent = "⏸ Pause Sweep (Space / K)";
+  STATS_PLAY_TIMER = setInterval(() => {
+    const maxV = Number(slider.max);
+    const minV = Number(slider.min);
+    const step = Math.max(1, Math.round((maxV - minV) / 90));
+    let next = Number(slider.value) + step;
+    if (next > maxV) next = minV;
+    slider.value = next;
+    onStatsSliderMove(next);
+  }, 55);
+}
+function recomputeStatsLab() {
+  const scope = document.getElementById("stats-scope-select").value;
+  const treeFilter = document.getElementById("stats-tree-select").value;
+  const N = Object.keys(ALL_FILES).length;
+  const totalM = ALL_PAIRS.length;
+  const maxPossible = N > 1 ? (N * (N - 1)) / 2 : 1;
+  const globalDensity = ((totalM / maxPossible) * 100).toFixed(4);
+
+  document.getElementById("stats-global-summary").textContent =
+    `N=${N.toLocaleString()} Files | M=${totalM.toLocaleString()} Pairs | Graph Density ρ=${globalDensity}% | V=${TOTAL_VOCAB_V.toLocaleString()} Symbols`;
+
+  STATS_FILTERED_CACHE = [];
+  ALL_PAIRS.forEach((p, idx) => {
+    const tA = getTreeName(p.a);
+    const tB = getTreeName(p.b);
+    if (scope === "intra" && tA !== tB) return;
+    if (scope === "cross" && tA === tB) return;
+    if (treeFilter !== "__ALL__" && tA !== treeFilter && tB !== treeFilter) return;
+
+    const k = p.shared.length;
+    const nA = FILE_VOCAB_SIZE[p.a] || 1;
+    const nB = FILE_VOCAB_SIZE[p.b] || 1;
+    const union = Math.max(1, nA + nB - k);
+    const jaccard = k / union;
+    const mu = (nA * nB) / TOTAL_VOCAB_V;
+    const sigma = Math.sqrt(Math.max(1e-6, mu * Math.max(0.01, 1 - nA / TOTAL_VOCAB_V) * Math.max(0.01, 1 - nB / TOTAL_VOCAB_V)));
+    const zScore = (k - mu) / sigma;
+
+    STATS_FILTERED_CACHE.push({ p, origIdx: idx, k, jaccard, zScore });
+  });
+
+  const slider = document.getElementById("stats-win-slider");
+  const M = STATS_FILTERED_CACHE.length;
+  slider.max = Math.max(2, M);
+  slider.min = Math.min(5, Math.max(2, M));
+  if (Number(slider.value) > M || Number(slider.value) < Number(slider.min)) {
+    slider.value = Math.min(M, Math.max(Number(slider.min), Math.min(250, M)));
+  }
+  onStatsSliderMove(slider.value);
+}
+function onStatsSliderMove(val) {
+  const M = STATS_FILTERED_CACHE.length;
+  const Rwin = Math.min(M, Math.max(2, Number(val)));
+  document.getElementById("stats-win-label").textContent = `${Rwin.toLocaleString()} / ${M.toLocaleString()}`;
+  if (!M) {
+    document.getElementById("stats-metrics-grid").innerHTML = `<div class="card">No pairs match this filter.</div>`;
+    return;
+  }
+
+  const sMax = STATS_FILTERED_CACHE[0].k;
+  const rHalfIdx = STATS_FILTERED_CACHE.findIndex(d => d.k <= sMax * 0.5);
+  const rQtrIdx = STATS_FILTERED_CACHE.findIndex(d => d.k <= sMax * 0.25);
+  const rHalf = rHalfIdx >= 0 ? rHalfIdx + 1 : M;
+  const rQtr = rQtrIdx >= 0 ? rQtrIdx + 1 : M;
+  const rHalfPct = ((rHalf / M) * 100).toFixed(2);
+  const lambda = (Math.LN2 / Math.max(1, rHalf)).toFixed(4);
+
+  // Log-Log Power-Law Regression ln S(r) = ln C - alpha * ln r over [1 .. Rwin]
+  let sumX = 0, sumY = 0, sumXX = 0, sumXY = 0, sumYY = 0;
+  let sumJ = 0, sumZ = 0, highConfCount = 0;
+  const winSlice = STATS_FILTERED_CACHE.slice(0, Rwin);
+  winSlice.forEach((d, idx) => {
+    const x = Math.log(idx + 1);
+    const y = Math.log(Math.max(1, d.k));
+    sumX += x; sumY += y; sumXX += x * x; sumXY += x * y; sumYY += y * y;
+    sumJ += d.jaccard; sumZ += d.zScore;
+    if (d.zScore >= 3.0 && d.jaccard >= 0.15) highConfCount++;
+  });
+
+  const denomX = Rwin * sumXX - sumX * sumX;
+  const denomY = Rwin * sumYY - sumY * sumY;
+  const numXY = Rwin * sumXY - sumX * sumY;
+  const alpha = denomX > 1e-9 ? Math.max(0, -numXY / denomX) : 0;
+  const rSq = (denomX > 1e-9 && denomY > 1e-9) ? Math.min(1, Math.max(0, (numXY * numXY) / (denomX * denomY))) : 1;
+  const meanJ = (sumJ / Rwin).toFixed(3);
+  const meanZ = (sumZ / Rwin).toFixed(2);
+  const clustPct = ((highConfCount / Rwin) * 100).toFixed(1);
+
+  document.getElementById("stats-metrics-grid").innerHTML = `
+    <div class="card"><div style="color:#8b949e;font-size:11px;">Coupling Half-Life (r<sub>1/2</sub>)</div><strong style="color:#3fb950;font-size:17px;">#${rHalf.toLocaleString()}</strong> <span style="font-size:11px;color:#8b949e;">(${rHalfPct}% of M, &lambda;=${lambda})</span></div>
+    <div class="card"><div style="color:#8b949e;font-size:11px;">Quarter-Life Horizon (r<sub>1/4</sub>)</div><strong style="color:#58a6ff;font-size:17px;">#${rQtr.toLocaleString()}</strong> <span style="font-size:11px;color:#8b949e;">(Peak S(1)=${sMax})</span></div>
+    <div class="card"><div style="color:#8b949e;font-size:11px;">Decay Slope (&alpha;) &amp; Fit (R&sup2;)</div><strong style="color:#d29922;font-size:17px;">&alpha;=${alpha.toFixed(3)}</strong> <span style="font-size:11px;color:#8b949e;">(R&sup2;=${rSq.toFixed(3)})</span></div>
+    <div class="card"><div style="color:#8b949e;font-size:11px;">Mean Confidence &amp; Jaccard</div><strong style="color:#f0f6fc;font-size:17px;">Z=${meanZ}</strong> <span style="font-size:11px;color:#8b949e;">(J=${meanJ})</span></div>
+    <div class="card"><div style="color:#8b949e;font-size:11px;">High-Confidence Cluster Density</div><strong style="color:#a371f7;font-size:17px;">${clustPct}%</strong> <span style="font-size:11px;color:#8b949e;">(Z&ge;3.0 &amp; J&ge;0.15)</span></div>
+  `;
+
+  renderStatsCanvases(winSlice, rHalf, rQtr, alpha, sMax);
+  renderStatsVerdict(alpha, rSq, Number(meanZ), Number(clustPct), rHalf, M);
+}
+function renderStatsCanvases(winSlice, rHalf, rQtr, alpha, sMax) {
+  const c1 = document.getElementById("stats-decay-canvas");
+  const ctx1 = c1.getContext("2d");
+  const W1 = c1.width, H1 = c1.height, pad = 34;
+  ctx1.clearRect(0, 0, W1, H1);
+  ctx1.strokeStyle = "#30363d";
+  ctx1.strokeRect(pad, 10, W1 - pad - 12, H1 - pad - 10);
+
+  const n = winSlice.length;
+  // Observed S(r) curve
+  ctx1.beginPath();
+  ctx1.strokeStyle = "#3fb950";
+  ctx1.lineWidth = 2.2;
+  winSlice.forEach((d, idx) => {
+    const x = pad + (idx / Math.max(1, n - 1)) * (W1 - pad - 12);
+    const y = 10 + (1 - d.k / Math.max(1, sMax)) * (H1 - pad - 10);
+    idx === 0 ? ctx1.moveTo(x, y) : ctx1.lineTo(x, y);
+  });
+  ctx1.stroke();
+
+  // Power-Law Fit C * r^(-alpha)
+  ctx1.beginPath();
+  ctx1.strokeStyle = "#58a6ff";
+  ctx1.setLineDash([4, 4]);
+  winSlice.forEach((_, idx) => {
+    const pred = sMax * Math.pow(idx + 1, -alpha);
+    const x = pad + (idx / Math.max(1, n - 1)) * (W1 - pad - 12);
+    const y = 10 + (1 - Math.min(sMax, pred) / Math.max(1, sMax)) * (H1 - pad - 10);
+    idx === 0 ? ctx1.moveTo(x, y) : ctx1.lineTo(x, y);
+  });
+  ctx1.stroke();
+  ctx1.setLineDash([]);
+
+  // Half-life & Quarter-life vertical markers
+  [[rHalf, "#d29922", "r1/2"], [rQtr, "#ff7b72", "r1/4"]].forEach(([rk, col, lbl]) => {
+    if (rk <= n) {
+      const mx = pad + ((rk - 1) / Math.max(1, n - 1)) * (W1 - pad - 12);
+      ctx1.strokeStyle = col;
+      ctx1.beginPath(); ctx1.moveTo(mx, 10); ctx1.lineTo(mx, H1 - pad); ctx1.stroke();
+      ctx1.fillStyle = col; ctx1.font = "11px monospace";
+      ctx1.fillText(`${lbl}=#${rk}`, Math.min(W1 - 75, mx + 4), 24);
+    }
+  });
+
+  // Right Canvas: Jaccard J (x) vs Confidence Z-score (y) Scatter Plot
+  const c2 = document.getElementById("stats-scatter-canvas");
+  const ctx2 = c2.getContext("2d");
+  const W2 = c2.width, H2 = c2.height;
+  ctx2.clearRect(0, 0, W2, H2);
+  ctx2.strokeStyle = "#30363d";
+  ctx2.strokeRect(pad, 10, W2 - pad - 12, H2 - pad - 10);
+
+  const maxJ = Math.max(0.25, ...winSlice.map(d => d.jaccard));
+  const maxZ = Math.max(6, ...winSlice.map(d => d.zScore));
+  STATS_SCATTER_POINTS = [];
+  winSlice.forEach(d => {
+    const px = pad + (d.jaccard / maxJ) * (W2 - pad - 12);
+    const py = 10 + (1 - Math.max(0, d.zScore) / maxZ) * (H2 - pad - 10);
+    STATS_SCATTER_POINTS.push({ px, py, origIdx: d.origIdx });
+    ctx2.fillStyle = d.zScore >= 5 ? "#3fb950" : (d.zScore >= 2.5 ? "#58a6ff" : "#d29922");
+    ctx2.beginPath(); ctx2.arc(px, py, 3.2, 0, Math.PI * 2); ctx2.fill();
+  });
+  ctx2.fillStyle = "#8b949e"; ctx2.font = "11px monospace";
+  ctx2.fillText(`Jaccard J -> ${maxJ.toFixed(2)}`, W2 - 125, H2 - 10);
+  ctx2.fillText(`Z=${maxZ.toFixed(1)}`, 4, 20);
+}
+
+function renderStatsVerdict(alpha, rSq, meanZ, clustPct, rHalf, M) {
+  const slopeTxt = alpha >= 0.65 ? "Steep decay (modular isolation)" : (alpha <= 0.35 ? "Gentle decay (dense shared vocabulary)" : "Balanced power-law hierarchy");
+  const fitTxt = rSq >= 0.85 ? `High power-law fit (R²=${rSq.toFixed(3)})` : `Moderate fit (R²=${rSq.toFixed(3)} — step-cliffs across distinct modules)`;
+  const confTxt = meanZ >= 5.0 ? "Statistically confirmed architectural coupling (Z ≥ 5.0)" : (meanZ >= 2.5 ? "Moderate enrichment (Z ≥ 2.5)" : "Caution: low Z-score — inspect Jaccard J to filter large-file boilerplate");
+  document.getElementById("stats-verdict-box").innerHTML =
+    `<strong>Diagnostic Summary:</strong> ${slopeTxt} &bull; ${fitTxt} &bull; <strong>Half-Life #${rHalf}</strong> (${((rHalf / Math.max(1, M)) * 100).toFixed(1)}% of ${M} pairs) &bull; ` +
+    `Cluster Density <strong>${clustPct}%</strong> &bull; <em>${confTxt}</em>.`;
+}
+
+document.getElementById("stats-scatter-canvas").addEventListener("click", e => {
+  const rect = e.target.getBoundingClientRect();
+  const sx = (e.clientX - rect.left) * (e.target.width / rect.width);
+  const sy = (e.clientY - rect.top) * (e.target.height / rect.height);
+  let best = null, bestDist = 144;
+  STATS_SCATTER_POINTS.forEach(pt => {
+    const d2 = (pt.px - sx) ** 2 + (pt.py - sy) ** 2;
+    if (d2 < bestDist) { bestDist = d2; best = pt; }
+  });
+  if (best && typeof inspectPair === "function") {
+    closeStatsLab();
+    inspectPair(best.origIdx);
+  }
+});
+
+document.addEventListener("keydown", e => {
+  const overlay = document.getElementById("stats-lab-overlay");
+  if (!overlay || overlay.style.display === "none") return;
+  if (e.key === "Escape") { closeStatsLab(); }
+  if (e.key === " " || e.key.toLowerCase() === "k") {
+    e.preventDefault();
+    toggleStatsPlayback();
+  }
+});
+</script>
 </body>
 </html>
+
+
