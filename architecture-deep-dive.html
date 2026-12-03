@@ -150,6 +150,50 @@ pairKey = first + "|||" + second</pre>
     </ul>
   </div>
 
+    <h2>6. Deep-Dive FAQ: Section 4B, N-File Groups, Clean Group Switching &amp; Key Stability</h2>
+
+  <div class="card">
+    <h3>Q1. Is Section 4B Restricted to 2 Files, or Can I Group 3, 10, or 50+ Files?</h3>
+    <p><strong>No 2-file limit exists.</strong> Section 4B stores both <strong>2-file pairs</strong> (<code>pair:FileA&lt;-&gt;FileB</code>) and <strong>arbitrary N-file custom groups</strong> (<code>group_files:File1|File2|File3|...</code>). You can check 3, 10, or 50+ files across completely different repositories in Section 2, click <strong>Map Group</strong>, and save notes/PDFs for the entire group in Section 5.</p>
+  </div>
+
+  <div class="card">
+    <h3>Q2. How Does Section 4B Save, How Is It Locked, and Is It 100% Local?</h3>
+    <ul>
+      <li><strong>100% Local Disk Storage:</strong> All Section 4B records live inside your browser's local <strong>IndexedDB (<code>MasterAtlasPairGroupVault</code>)</strong> on your hard drive. Nothing is uploaded to GitHub or any external server.</li>
+      <li><strong>Dual-Key AES-256-GCM Lockbox:</strong> Notes and binary PDF/image byte arrays are encrypted with <strong>PBKDF2 (100,000 SHA-256 iterations) + AES-256-GCM</strong> into two independent cryptographic slots: <code>userSlot</code> (your custom password) and <code>masterSlot</code> (your <code>GATE_CS_MASTER_2026</code> recovery key). Only human-readable search labels (<code>customName</code>, <code>seqLabel</code>, <code>filesLabel</code>) stay unencrypted so Section 4B can search your saved groups before decryption.</li>
+    </ul>
+  </div>
+
+  <div class="card">
+    <h3>Q3. How Do I Start a Brand-New Group Without Mixing Old Files or Touching Old Saved Groups?</h3>
+    <ol>
+      <li><strong>Save your current group first:</strong> Click <strong>Save / Append PDFs</strong> in Section 5 so your current group is locked onto disk in Section 4B.</li>
+      <li><strong>Click <code>New Group</code> (next to <code>Map Group</code> in Section 2):</strong> This 1-click reset clears all checked boxes (<code>0 picked</code>), erases the custom group name box, resets the active editor to blank, and leaves every previously saved group in Section 4B completely untouched on disk.</li>
+      <li><strong>Pick new files &amp; click <code>Map Group</code>:</strong> Because the vault key is computed from the exact sorted file paths (<code>group_files:file1|file2|...</code>), even two groups with the same display name never overwrite each other as long as their file sets differ.</li>
+    </ol>
+  </div>
+
+  <div class="card">
+    <h3>Q4. How Do I Search for Old Saved Groups and Delete Them?</h3>
+    <ul>
+      <li><strong>Live Search in Section 4B:</strong> Type any fragment of your <strong>Custom Group Name</strong>, any <strong>file or repo name</strong> inside the group, or any <strong><code>#number</code></strong> sequence tag into the Section 4B search box to filter saved entries immediately.</li>
+      <li><strong>Selective Permanent Deletion:</strong> Click the red <strong><code>&times;</code></strong> button on the right side of any saved entry in Section 4B and confirm <strong>OK</strong>. This permanently deletes that group's notes and attached PDFs from IndexedDB while leaving all other saved groups and external <code>.json</code> backups untouched.</li>
+    </ul>
+  </div>
+
+  <div class="card">
+    <h3>Q5. How Are Multiple Repos Numbered, and Does Adding/Wiping Repos Change Keys or Hashes?</h3>
+    <ul>
+      <li><strong>Display Numbering (<code>#1, #2, #3...</code>):</strong> All currently loaded files are sorted alphabetically by their canonical path (<code>&lt;repo&gt;/&lt;milestone&gt;/&lt;filepath&gt;</code>) and assigned <code>#1</code> through <code>#N</code>. Adding a new repo or wiping an existing tree shifts the visual <code>#N</code> display numbers for the current RAM session.</li>
+      <li><strong>Zero Key/Hash Shift on Saved Vault Records:</strong> IndexedDB records are <strong>never</strong> keyed by transient <code>#N</code> numbers or volatile hashes. Instead, every group key is built from the exact sorted canonical file paths:
+        <pre>group_files:repoA/milestone1/file1.py|repoB/milestone2/file2.cpp|repoC/file3.h</pre>
+        Because canonical paths never change when other repos are added or wiped on the fly, your saved PDFs and notes remain permanently bound to those exact files forever.
+      </li>
+    </ul>
+  </div>
+
+
 
 </body>
 </html>
