@@ -58,7 +58,9 @@
     <div style="display:flex;gap:6px;">
       <input type="text" id="custom-group-name" placeholder="Custom group name (optional)..." style="flex:1;">
       <button class="btn-primary" onclick="inspectCustomGroup()">Map Group</button>
+      <button class="btn-danger" onclick="startNewGroup()" title="Clear checked files, group name, and active vault editor without deleting saved groups">New Group</button>
     </div>
+
     <div id="file-checklist" style="display:flex;flex-direction:column;gap:4px;"></div>
   </div>
 
@@ -633,6 +635,26 @@ function inspectCustomGroup() {
     .map(([sym]) => sym);
   renderSharedKeywordBar(CURRENT_SHARED_SYMS[0] || null);
 }
+ function startNewGroup() {
+  SELECTED_FILES.clear();
+  CURRENT_SHARED_SYMS = [];
+  CURRENT_HIGHLIGHT_KEYS = [];
+  ACTIVE_SCOPE = "global:atlas";
+  ACTIVE_META = { customName: "", seqLabel: "", filesLabel: "" };
+  currentVaultState = { text: "", attachments: [] };
+
+  const nameBox = document.getElementById("custom-group-name");
+  if (nameBox) nameBox.value = "";
+  document.getElementById("active-scope-label").textContent = "Scope: global:atlas";
+  document.getElementById("note-text").value = "";
+  document.getElementById("shared-words-detail").innerHTML =
+    `<div style="color:#8b949e;font-size:12px;">Selection &amp; active scope cleared (all saved groups in 4B remain safe on disk). Check new files on the left and click Map Group.</div>`;
+
+  renderAttachments();
+  renderFileList();
+  setStatus("Ready for a brand-new group (0 files picked; saved groups in 4B untouched).");
+}
+
 
 function setActiveScope(scope, displayLabel = null) {
   ACTIVE_SCOPE = scope;
