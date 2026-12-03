@@ -192,6 +192,98 @@ pairKey = first + "|||" + second</pre>
       </li>
     </ul>
   </div>
+  <h2>6. UI Buttons &amp; Controls Manual: Exact Roles, Storage Scope &amp; Safe Workflows</h2>
+  <table>
+    <thead>
+      <tr><th>Button / Control</th><th>Location</th><th>Exact Role &amp; What It Modifies</th><th>Does It Touch Saved PDFs on Disk?</th></tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><strong><code>Map Group</code></strong></td>
+        <td>Room 1 (Section 2)</td>
+        <td>Computes shared blue symbols across all checked files (2 to 50+), opens the single-keyword spotlight in Section 4, and arms Section 5 with the deterministic key <code>group_files:file1|file2|...</code>.</td>
+        <td><strong>Read-only:</strong> Auto-loads any existing notes/PDFs if that exact file group was saved previously.</td>
+      </tr>
+      <tr>
+        <td><strong><code>New Group</code></strong></td>
+        <td>Room 1 (Section 2)</td>
+        <td>1-click clean slate reset: clears all checked boxes (<code>0 picked</code>), erases the Custom Group Name box, resets the active scope to <code>global:atlas</code>, and clears the Section 5 editor.</td>
+        <td><strong>No — 100% Safe:</strong> Leaves every previously saved group and PDF in Section 4B untouched on disk.</td>
+      </tr>
+      <tr>
+        <td><strong><code>Clear Picked (N)</code></strong></td>
+        <td>Room 1 (Section 2)</td>
+        <td>Unchecks all selected file checkboxes in RAM without resetting your custom group name or active scope.</td>
+        <td><strong>No — 100% Safe:</strong> Only clears temporary checkbox state in RAM.</td>
+      </tr>
+      <tr>
+        <td><strong><code>Wipe Tree</code> / <code>Wipe All Trees</code></strong></td>
+        <td>Room 1 (Section 1 RAM Meter)</td>
+        <td>Unloads one repository's symbol tree (or all loaded trees) from browser RAM to free memory immediately.</td>
+        <td><strong>No — 100% Safe:</strong> Only clears temporary RAM; all Section 4B records remain on disk.</td>
+      </tr>
+      <tr>
+        <td><strong><code>4B Search Box</code></strong></td>
+        <td>Room 3 (Section 4B)</td>
+        <td>Filters saved pairs and N-file groups live across <strong>Custom Group Name</strong>, <strong>file/repo path</strong>, and <strong><code>#number</code> sequence tags</strong> (e.g., <code>#13</code> or <code>#13&lt;-&gt;#31</code>).</td>
+        <td><strong>Read-only:</strong> Searches unencrypted metadata labels without altering records.</td>
+      </tr>
+      <tr>
+        <td><strong>Red <code>&times;</code> (Delete Group)</strong></td>
+        <td>Room 3 (Right edge of each 4B card)</td>
+        <td>Prompts for confirmation (<code>OK</code>) and permanently deletes that specific pair or group record from IndexedDB.</td>
+        <td><strong>Yes (Targeted):</strong> Permanently deletes notes and PDFs attached to <em>that specific pair/group only</em>. All other groups and external <code>.json</code> backups remain safe.</td>
+      </tr>
+      <tr>
+        <td><strong><code>Save / Append PDFs</code></strong></td>
+        <td>Room 3 (Section 5)</td>
+        <td>Appends newly selected PDFs/diagrams onto the active scope's existing attachments and saves encrypted notes + files into IndexedDB.</td>
+        <td><strong>Yes (Appends):</strong> Never deletes old PDFs unless you click <code>&times;</code> next to an individual attachment.</td>
+      </tr>
+      <tr>
+        <td><strong><code>Load / Decrypt</code></strong></td>
+        <td>Room 3 (Section 5)</td>
+        <td>Decrypts the active scope from IndexedDB using your Custom Password (with automatic fallback to <code>GATE_CS_MASTER_2026</code>).</td>
+        <td><strong>Read-only:</strong> Loads saved notes and PDFs into view.</td>
+      </tr>
+      <tr>
+        <td><strong><code>Export Vault (.json)</code> / <code>Import Vault</code></strong></td>
+        <td>Top Header Bar</td>
+        <td>Exports all IndexedDB records into a portable AES-256-GCM encrypted <code>.json</code> file, or merges a <code>.json</code> backup back into IndexedDB.</td>
+        <td><strong>Backup / Merge:</strong> <code>Import Vault</code> performs a non-destructive merge into IndexedDB.</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <h2>7. Deep-Dive FAQ: Section 4B, Clean Group Switching, Deletion &amp; Key Stability</h2>
+
+  <div class="card">
+    <h3>Q1. How Do I Start a Brand-New Group Without Mixing Old Files or Touching Old Saved Groups?</h3>
+    <ol>
+      <li><strong>Save your current group first:</strong> Click <strong>Save / Append PDFs</strong> in Section 5 so your current group is locked onto disk in Section 4B.</li>
+      <li><strong>Click <code>New Group</code> (next to <code>Map Group</code> in Section 2):</strong> This resets checked files to <code>0 picked</code>, clears the Custom Group Name box, and resets the Section 5 editor to blank while keeping all previously saved groups in Section 4B completely safe on disk.</li>
+      <li><strong>Pick new files &amp; click <code>Map Group</code>:</strong> Even if you reuse the same display name, a different set of files produces a distinct canonical key (<code>group_files:file1|file2|...</code>) and never overwrites an earlier group.</li>
+    </ol>
+  </div>
+
+  <div class="card">
+    <h3>Q2. How Do I Search for Old Saved Groups and Delete One (or Wipe Everything)?</h3>
+    <ul>
+      <li><strong>Searching by any clue in Section 4B:</strong> Type any part of your <strong>Custom Group Name</strong> (e.g., <code>Zero-Copy Pipeline</code>), any <strong>file path or repo name</strong> (e.g., <code>merge-ort.c</code> or <code>v8-5.9</code>), or any <strong><code>#number</code> sequence tag</strong> (e.g., <code>#13</code> or <code>#13&lt;-&gt;#31</code>) into the Section 4B search input.</li>
+      <li><strong>Deleting a single old group:</strong> Click the red <strong><code>&times;</code></strong> button on the right side of that group's card in Section 4B, then click <strong>OK</strong>. That permanently removes that group's notes and PDFs from IndexedDB while leaving all other groups untouched.</li>
+      <li><strong>Deleting ALL saved groups at once (full database reset):</strong> Download a backup first via <strong>Export Vault (.json)</strong> if desired, then open browser DevTools (<code>F12</code> &rarr; <strong>Application</strong> &rarr; <strong>IndexedDB</strong> &rarr; <strong><code>MasterAtlasPairGroupVault</code></strong> &rarr; <strong>Delete database</strong>).</li>
+    </ul>
+  </div>
+
+  <div class="card">
+    <h3>Q3. Is Section 4B Restricted to 2 Files, and Is It 100% Local?</h3>
+    <p><strong>No 2-file limit exists, and 100% of storage is local to your browser.</strong> Section 4B handles both <strong>2-file pairs</strong> and <strong>arbitrary N-file custom groups</strong> (3, 10, or 50+ files across any repos). All data lives locally inside IndexedDB on your hard drive and is encrypted with Dual-Key <strong>PBKDF2 (100,000 SHA-256 iterations) + AES-256-GCM</strong> (<code>userSlot</code> + <code>masterSlot</code>).</p>
+  </div>
+
+  <div class="card">
+    <h3>Q4. Does Adding or Wiping Repos on the Fly Change Saved Vault Keys or Hashes?</h3>
+    <p><strong>Never.</strong> While visual sequence numbers (<code>#1, #2, #3...</code>) re-sort alphabetically for the currently loaded RAM session, saved IndexedDB records are permanently keyed by exact canonical file paths (<code>group_files:repoA/milestone1/file1.py|repoB/milestone2/file2.cpp</code>)—never by transient <code>#N</code> numbers or volatile hashes. Adding or wiping repos on the fly will never break or detach any saved group's PDFs.</p>
+  </div>
 
 
 
