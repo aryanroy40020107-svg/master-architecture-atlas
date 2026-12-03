@@ -12,7 +12,7 @@
   button:hover { border-color: #58a6ff; }
   .btn-primary { border-color: #3fb950; color: #3fb950; font-weight: bold; }
   .btn-danger { border-color: #ff7b72; color: #ff7b72; }
-  .layout { display: grid; grid-template-columns: 340px 1fr 380px; flex: 1; overflow: hidden; }
+  .layout { display: grid; grid-template-columns: 350px 1fr 390px; flex: 1; overflow: hidden; }
   .pane { border-right: 1px solid #30363d; overflow-y: auto; padding: 12px; display: flex; flex-direction: column; gap: 10px; }
   .pane:last-child { border-right: none; }
   h3 { margin: 0 0 6px 0; font-size: 13px; color: #58a6ff; border-bottom: 1px solid #30363d; padding-bottom: 6px; }
@@ -34,11 +34,15 @@
   <button onclick="exportVaultBackup()">Export Encrypted Vault (.json)</button>
   <button onclick="document.getElementById('import-vault').click()">Import Vault</button>
   <input type="file" id="import-vault" accept=".json" style="display:none" onchange="importVaultBackup(event)">
+  <label style="display:flex;align-items:center;gap:5px;font-size:12px;color:#d29922;cursor:pointer;">
+    <input type="checkbox" id="autosave-urls-chk" onchange="toggleAutoSaveUrls(this.checked)">
+    Auto-Save &amp; Reload URLs on Refresh
+  </label>
+  <a href="guide.html" target="_blank" style="background:#1f6feb22;border:1px solid #58a6ff;color:#58a6ff;padding:5px 10px;border-radius:6px;font-size:12px;font-weight:bold;text-decoration:none;">Documentation / Help Guide</a>
   <span id="status" style="color:#8b949e;font-size:12px;">Ready</span>
 </header>
-
 <div class="layout">
-  <!-- LEFT PANE: Index Sources, Loaded Repo RAM Manager & Custom File Group Selector -->
+  <!-- ROOM 1 (LEFT): URL Feeder, Per-Repo RAM Meter & Deterministic Custom Group Builder -->
   <div class="pane">
     <h3>1. Supply Front index.html URLs (1 per line)</h3>
     <textarea id="index-urls" rows="4" placeholder="Paste GitHub Pages index.html URLs here (1 per line)..."></textarea>
@@ -52,33 +56,39 @@
     </div>
 
     <h3>2. Select Files for Custom Group</h3>
-    <input type="text" id="file-filter" placeholder="Filter files (e.g. merge-ort, ffmpeg, paddle)..." oninput="renderFileList()">
+    <input type="text" id="file-filter" placeholder="Filter by filename or #number..." oninput="onFileFilterChange()">
     <div style="display:flex;gap:6px;">
-      <input type="text" id="custom-group-name" placeholder="Group name (e.g. Zero-Copy-Pipelines)" style="flex:1;">
+      <input type="text" id="custom-group-name" placeholder="Custom group name (optional)..." style="flex:1;">
       <button class="btn-primary" onclick="inspectCustomGroup()">Map Group</button>
     </div>
     <div id="file-checklist" style="display:flex;flex-direction:column;gap:4px;"></div>
   </div>
 
-  <!-- CENTER PANE: Bidirectional File Pairs & Shared Blue Words -->
+  <!-- ROOM 2 (CENTER): Bidirectional File Pairs + Slider & Single-Keyword Spotlight -->
   <div class="pane">
     <h3>3. Bidirectional File-to-File Edges (Click Any Pair)</h3>
-    <input type="text" id="pair-filter" placeholder="Filter pairs by filename or blue symbol..." oninput="renderPairs()">
+    <input type="text" id="pair-filter" placeholder="Filter pairs by filename or blue symbol..." oninput="onPairFilterChange()">
     <div id="pairs-list" style="display:flex;flex-direction:column;gap:6px;"></div>
 
-    <h3 style="margin-top:12px;">4. Shared Blue Words (Definitions vs. References)</h3>
+    <h3 style="margin-top:12px;">4. Shared Blue Words (Click 1 Keyword Pill for DEF &amp; REF)</h3>
     <div id="shared-words-detail" style="display:flex;flex-direction:column;gap:8px;">
-      <div style="color:#8b949e;font-size:12px;">Select a bidirectional pair above or build a custom group on the left to inspect every shared blue symbol and its DEF/REF line links.</div>
+      <div style="color:#8b949e;font-size:12px;">Select a bidirectional pair above or map a custom group on the left to inspect shared blue symbols.</div>
     </div>
   </div>
 
-  <!-- RIGHT PANE: Dual-Key Encrypted Notes & Multi-PDF Vault per Pair or Group -->
+  <!-- ROOM 3 (RIGHT): Saved Vault Browser & Dual-Key Encrypted Multi-PDF Desk -->
   <div class="pane">
+    <h3>4B. Saved Vault Groups &amp; Pairs (Search Anytime)</h3>
+    <input type="text" id="vault-search" placeholder="Search saved by custom name, file, or #number..." oninput="renderSavedVaultList()">
+    <div id="saved-vault-list" style="display:flex;flex-direction:column;gap:4px;max-height:160px;overflow-y:auto;">
+      <div style="color:#8b949e;font-size:11px;">No saved vault groups yet.</div>
+    </div>
+
     <h3>5. Pair / Group Encrypted Multi-PDF Vault</h3>
     <div id="active-scope-label" style="color:#3fb950;font-size:12px;">Scope: global:atlas</div>
     <small style="color:#8b949e;">Default / Master Recovery Key: <code>GATE_CS_MASTER_2026</code></small>
     <input type="password" id="note-pass" value="GATE_CS_MASTER_2026" placeholder="Password or Master Key">
-    <textarea id="note-text" rows="8" placeholder="Write architectural synthesis notes linking this pair or custom group of files..."></textarea>
+    <textarea id="note-text" rows="7" placeholder="Write architectural synthesis notes linking this pair or custom group of files..."></textarea>
     <div class="drop-zone">
       Drop / Append PDFs or Diagrams for this Pair/Group:
       <input type="file" id="note-file" accept=".pdf,image/*" multiple style="margin-top:6px;width:100%;">
@@ -92,10 +102,20 @@
 </div>
 <script>
 const MASTER_KEY = "GATE_CS_MASTER_2026";
+const URL_STORAGE_KEY = "MasterAtlas_SavedIndexUrls";
+const AUTOSAVE_FLAG_KEY = "MasterAtlas_AutoSaveEnabled";
+
 let ALL_FILES = {};      // key -> { repoRoot, label, url, defs: Map(sym -> [lines]), refs: Map(sym -> [lines]) }
 let ALL_PAIRS = [];      // [{ a, b, shared: [{ sym, aRole, bRole, aLines, bLines }] }]
+let SORTED_FILE_KEYS = [];
 let SELECTED_FILES = new Set();
+let FILE_WINDOW_OFFSET = 0;
+let PAIR_WINDOW_OFFSET = 0;
+let CURRENT_SHARED_SYMS = [];
+let CURRENT_HIGHLIGHT_KEYS = [];
 let ACTIVE_SCOPE = "global:atlas";
+let ACTIVE_META = { customName: "", seqLabel: "", filesLabel: "" };
+let SAVED_VAULT_INDEX = [];
 let currentVaultState = { text: "", attachments: [] };
 
 function setStatus(msg) {
@@ -176,10 +196,9 @@ async function crawlIndexUrls() {
       const htmlText = await res.text();
       const baseRoot = idxUrl.replace(/index\.html.*$/, "");
       const parts = baseRoot.split("/").filter(Boolean);
-      const repoName = parts.length >= 3 && idxUrl.match(/\/[^/]+\/index\.html/) ? parts[parts.length - 2] : (parts[parts.length - 1] || "repo");
-
-      // Check if user pasted a milestone sub-index (has ../index.html) or a root index
       const isSubIndex = htmlText.includes('href="../index.html"');
+      const repoName = isSubIndex && parts.length >= 2 ? parts[parts.length - 2] : (parts[parts.length - 1] || "repo");
+
       const targets = isSubIndex
         ? [{ tag: parts[parts.length - 1], tagBase: baseRoot, subHtml: htmlText }]
         : [...new Set([...htmlText.matchAll(/href="([^"/]+)\/index\.html"/g)].map(m => m[1]))]
@@ -193,10 +212,9 @@ async function crawlIndexUrls() {
           const jsonStr = jsText.replace(/^window\.XREF_INDEX\s*=\s*/, "").replace(/;\s*$/, "");
           ingestXrefObject(repoName, `${repoName}/${t.tag}`, t.tagBase, JSON.parse(jsonStr));
         } else {
-          // Fallback: crawl .html files listed in the milestone index directly
           const subTxt = t.subHtml || await (await fetch(`${t.tagBase}index.html`)).text();
           const fileLinks = [...new Set([...subTxt.matchAll(/href="([^"]+\.html)"/g)].map(m => m[1]))]
-            .filter(f => !f.endsWith("index.html")).slice(0, 120);
+            .filter(f => !f.endsWith("index.html")).slice(0, 150);
           for (const relHtml of fileLinks) {
             const fRes = await fetch(`${t.tagBase}${relHtml}`);
             if (!fRes.ok) continue;
@@ -219,7 +237,6 @@ async function crawlIndexUrls() {
   }
   buildBidirectionalGraph();
 }
-
 
 async function loadLocalFolder() {
   if (!window.showDirectoryPicker) {
@@ -260,6 +277,11 @@ async function loadLocalFolder() {
     if (e.name !== "AbortError") alert("Local folder read error: " + e.message);
   }
 }
+function getSortedFileKeys() {
+  SORTED_FILE_KEYS = Object.keys(ALL_FILES).sort();
+  return SORTED_FILE_KEYS;
+}
+
 function buildBidirectionalGraph() {
   setStatus("Computing bidirectional file-to-file symbol intersections...");
   const symToFiles = new Map();
@@ -298,20 +320,72 @@ function buildBidirectionalGraph() {
   setStatus(`Mapped ${Object.keys(ALL_FILES).length} files & ${ALL_PAIRS.length} bidirectional pairs`);
 }
 
+function onFileFilterChange() {
+  FILE_WINDOW_OFFSET = 0;
+  renderFileList();
+}
+
 function renderFileList() {
   const q = document.getElementById("file-filter").value.toLowerCase();
   const box = document.getElementById("file-checklist");
-  const keys = Object.keys(ALL_FILES).filter(k => k.toLowerCase().includes(q)).slice(0, 150);
-  box.innerHTML = keys.map(k => {
+  const sortedAll = getSortedFileKeys();
+  const indexedAll = sortedAll.map((k, i) => ({ k, num: i + 1 }));
+  const allMatches = indexedAll.filter(item =>
+    item.k.toLowerCase().includes(q) || (`#${item.num}`).includes(q)
+  );
+
+  const winSize = Number(document.getElementById("file-win-size")?.value || 150);
+  if (FILE_WINDOW_OFFSET >= allMatches.length) FILE_WINDOW_OFFSET = 0;
+  const endIdx = Math.min(FILE_WINDOW_OFFSET + winSize, allMatches.length);
+  const shown = allMatches.slice(FILE_WINDOW_OFFSET, endIdx);
+  const maxOffset = Math.max(0, allMatches.length - winSize);
+  const stepSize = Math.max(10, Math.floor(maxOffset / 250));
+
+  const controls = `
+    <div style="display:flex;flex-direction:column;gap:4px;background:#161b22;padding:6px;border-radius:6px;border:1px solid #30363d;margin-bottom:4px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;font-size:11px;color:#8b949e;">
+        <span>Block <strong>${allMatches.length ? FILE_WINDOW_OFFSET + 1 : 0}–${endIdx}</strong> of <strong>${allMatches.length}</strong> (${SELECTED_FILES.size} picked)</span>
+        <select id="file-win-size" onchange="renderFileList()" style="padding:1px 4px;font-size:10px;">
+          <option value="150" ${winSize === 150 ? "selected" : ""}>150 / block</option>
+          <option value="300" ${winSize === 300 ? "selected" : ""}>300 / block</option>
+          <option value="500" ${winSize === 500 ? "selected" : ""}>500 / block</option>
+        </select>
+      </div>
+      <input type="range" min="0" max="${maxOffset}" step="${stepSize}" value="${FILE_WINDOW_OFFSET}"
+             oninput="FILE_WINDOW_OFFSET = Number(this.value); renderFileList();" style="width:100%;padding:0;">
+      <div style="display:flex;gap:4px;justify-content:space-between;">
+        <button style="padding:1px 6px;font-size:10px;" onclick="selectAllShown()">Select Block</button>
+        <button class="btn-danger" style="padding:1px 6px;font-size:10px;" onclick="SELECTED_FILES.clear(); renderFileList();">Clear Picked (${SELECTED_FILES.size})</button>
+      </div>
+    </div>`;
+
+  box.innerHTML = controls + shown.map(({ k, num }) => {
     const checked = SELECTED_FILES.has(k) ? "checked" : "";
     return `<label style="display:flex;gap:6px;align-items:center;font-size:11px;cursor:pointer;">` +
       `<input type="checkbox" ${checked} onchange="toggleFileSelect('${k.replace(/'/g, "\\'")}', this.checked)">` +
+      `<span style="color:#d29922;font-weight:bold;">#${num}</span>` +
       `<span title="${ALL_FILES[k].label}">${ALL_FILES[k].label}</span></label>`;
   }).join("");
 }
 
 function toggleFileSelect(k, isChecked) {
   if (isChecked) SELECTED_FILES.add(k); else SELECTED_FILES.delete(k);
+  renderFileList();
+}
+
+function selectAllShown() {
+  const q = document.getElementById("file-filter").value.toLowerCase();
+  const sortedAll = getSortedFileKeys();
+  const indexedAll = sortedAll.map((k, i) => ({ k, num: i + 1 }));
+  const allMatches = indexedAll.filter(item => item.k.toLowerCase().includes(q) || (`#${item.num}`).includes(q));
+  const winSize = Number(document.getElementById("file-win-size")?.value || 150);
+  allMatches.slice(FILE_WINDOW_OFFSET, FILE_WINDOW_OFFSET + winSize).forEach(item => SELECTED_FILES.add(item.k));
+  renderFileList();
+}
+
+function onPairFilterChange() {
+  PAIR_WINDOW_OFFSET = 0;
+  renderPairs();
 }
 
 function renderPairs() {
@@ -319,69 +393,149 @@ function renderPairs() {
   const box = document.getElementById("pairs-list");
   const filtered = ALL_PAIRS.filter(p =>
     p.a.toLowerCase().includes(q) || p.b.toLowerCase().includes(q) || p.shared.some(s => s.sym.toLowerCase().includes(q))
-  ).slice(0, 100);
+  );
 
-  box.innerHTML = filtered.map(p => {
+  const winSize = Number(document.getElementById("pair-win-size")?.value || 100);
+  if (PAIR_WINDOW_OFFSET >= filtered.length) PAIR_WINDOW_OFFSET = 0;
+  const endIdx = Math.min(PAIR_WINDOW_OFFSET + winSize, filtered.length);
+  const shown = filtered.slice(PAIR_WINDOW_OFFSET, endIdx);
+  const maxOffset = Math.max(0, filtered.length - winSize);
+  const stepSize = Math.max(10, Math.floor(maxOffset / 200));
+
+  const controls = `
+    <div style="display:flex;flex-direction:column;gap:4px;background:#161b22;padding:6px;border-radius:6px;border:1px solid #30363d;margin-bottom:4px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;font-size:11px;color:#8b949e;">
+        <span>Pairs <strong>${filtered.length ? PAIR_WINDOW_OFFSET + 1 : 0}–${endIdx}</strong> of <strong>${filtered.length}</strong></span>
+        <select id="pair-win-size" onchange="renderPairs()" style="padding:1px 4px;font-size:10px;">
+          <option value="100" ${winSize === 100 ? "selected" : ""}>100 / page</option>
+          <option value="250" ${winSize === 250 ? "selected" : ""}>250 / page</option>
+          <option value="500" ${winSize === 500 ? "selected" : ""}>500 / page</option>
+        </select>
+      </div>
+      <input type="range" min="0" max="${maxOffset}" step="${stepSize}" value="${PAIR_WINDOW_OFFSET}"
+             oninput="PAIR_WINDOW_OFFSET = Number(this.value); renderPairs();" style="width:100%;padding:0;">
+    </div>`;
+
+  box.innerHTML = controls + shown.map((p, idx) => {
+    const rankNum = PAIR_WINDOW_OFFSET + idx + 1;
     const preview = p.shared.slice(0, 6).map(s => `<span class="blue-word">${s.sym}</span>`).join(", ");
     return `<div class="card" onclick="inspectPair(${ALL_PAIRS.indexOf(p)})">` +
-      `<div><strong>${ALL_FILES[p.a].label}</strong> &harr; <strong>${ALL_FILES[p.b].label}</strong> ` +
+      `<div><span style="color:#6e7681;">#${rankNum}</span> <strong>${ALL_FILES[p.a].label}</strong> &harr; <strong>${ALL_FILES[p.b].label}</strong> ` +
       `<span style="color:#3fb950;">(${p.shared.length} shared blue words)</span></div>` +
       `<div style="color:#8b949e;margin-top:4px;">${preview}</div></div>`;
   }).join("");
+}
+function renderSharedKeywordBar(activeSym = null) {
+  const detail = document.getElementById("shared-words-detail");
+  if (!CURRENT_SHARED_SYMS.length) {
+    detail.innerHTML = `<div style="color:#8b949e;font-size:12px;">No overlapping blue symbols found, but you can still attach PDFs/notes on the right!</div>`;
+    return;
+  }
+
+  const pillsHtml = CURRENT_SHARED_SYMS.map(sym => {
+    const isSel = sym === activeSym;
+    const style = isSel
+      ? "background:#58a6ff;color:#0d1117;font-weight:bold;border:1px solid #79c0ff;"
+      : "background:#1f6feb22;color:#79c0ff;border:1px solid #30363d;";
+    return `<button style="${style}padding:3px 8px;border-radius:12px;font-size:11px;" onclick="selectSharedKeyword('${sym.replace(/'/g, "\\'")}')">${sym}</button>`;
+  }).join(" ");
+
+  const expandedCard = activeSym
+    ? renderGlobalSymCard(activeSym, CURRENT_HIGHLIGHT_KEYS)
+    : `<div style="color:#8b949e;font-size:12px;margin-top:6px;">Click any blue keyword pill above to inspect only its Definitions &amp; References.</div>`;
+
+  detail.innerHTML =
+    `<div style="display:flex;flex-wrap:wrap;gap:6px;background:#161b22;padding:8px;border-radius:6px;border:1px solid #30363d;">${pillsHtml}</div>` +
+    `<div style="margin-top:8px;">${expandedCard}</div>`;
+}
+
+function selectSharedKeyword(sym) {
+  renderSharedKeywordBar(sym);
+}
+
+function renderGlobalSymCard(sym, highlightKeys = []) {
+  const hiSet = new Set(highlightKeys);
+  const allDefs = [];
+  const allRefs = [];
+
+  for (const fe of Object.values(ALL_FILES)) {
+    const isChosen = hiSet.has(fe.key);
+    if (fe.defs.has(sym)) {
+      for (const l of fe.defs.get(sym)) allDefs.push({ fe, line: l, isChosen });
+    }
+    if (fe.refs.has(sym)) {
+      for (const l of fe.refs.get(sym)) allRefs.push({ fe, line: l, isChosen });
+    }
+  }
+
+  allDefs.sort((a, b) => Number(b.isChosen) - Number(a.isChosen));
+  allRefs.sort((a, b) => Number(b.isChosen) - Number(a.isChosen));
+
+  const formatRow = ({ fe, line, isChosen }, defaultColor) => {
+    if (isChosen) {
+      return `<div style="background:#1f6feb26;border-left:3px solid #58a6ff;padding:2px 6px;margin:2px 0;border-radius:3px;">` +
+        `<span style="background:#58a6ff;color:#0d1117;font-weight:bold;padding:0 4px;border-radius:3px;font-size:10px;margin-right:6px;">★ CHOSEN PAIR</span>` +
+        `<a style="color:#79c0ff;font-weight:bold;" href="${fe.url}#L${line}" target="_blank">${fe.label}:${line}</a></div>`;
+    }
+    return `<div style="padding-left:6px;"><a style="color:${defaultColor};" href="${fe.url}#L${line}" target="_blank">${fe.label}:${line}</a></div>`;
+  };
+
+  const defHtml = allDefs.map(item => formatRow(item, "#58a6ff")).join("") || `<div style="color:#8b949e;">None</div>`;
+  const refHtml = allRefs.slice(0, 120).map(item => formatRow(item, "#8b949e")).join("") || `<div style="color:#8b949e;">None</div>`;
+
+  return `<div class="card">` +
+    `<div class="blue-word" style="font-size:14px;">${sym}</div>` +
+    `<div style="color:#3fb950;margin-top:6px;font-weight:bold;">Definitions (${allDefs.length})</div>${defHtml}` +
+    `<div style="color:#d29922;margin-top:6px;font-weight:bold;">References (${allRefs.length})</div>${refHtml}</div>`;
 }
 
 function inspectPair(pairIdx) {
   const p = ALL_PAIRS[pairIdx];
   if (!p) return;
-  const fa = ALL_FILES[p.a], fb = ALL_FILES[p.b];
-  setActiveScope(`pair:${p.a}<->${p.b}`);
-  const detail = document.getElementById("shared-words-detail");
-  detail.innerHTML = p.shared.map(s => {
-    const aBadge = s.aRole === "DEF" ? `<span class="badge-def">DEF</span>` : `<span class="badge-ref">REF</span>`;
-    const bBadge = s.bRole === "DEF" ? `<span class="badge-def">DEF</span>` : `<span class="badge-ref">REF</span>`;
-    const aLinks = s.aLines.slice(0, 5).map(l => `<a href="${fa.url}#L${l}" target="_blank">L${l}</a>`).join(", ");
-    const bLinks = s.bLines.slice(0, 5).map(l => `<a href="${fb.url}#L${l}" target="_blank">L${l}</a>`).join(", ");
-    return `<div class="card">` +
-      `<div class="blue-word" style="font-size:13px;">${s.sym}</div>` +
-      `<div style="margin-top:4px;">${aBadge} ${fa.label} (${aLinks})</div>` +
-      `<div style="margin-top:2px;">${bBadge} ${fb.label} (${bLinks})</div></div>`;
-  }).join("");
+  const sortedAll = getSortedFileKeys();
+  const seqNums = [p.a, p.b].map(k => `#${sortedAll.indexOf(k) + 1}`).join("<->");
+  const la = ALL_FILES[p.a]?.label || p.a;
+  const lb = ALL_FILES[p.b]?.label || p.b;
+  ACTIVE_META = { customName: `${la} <-> ${lb}`, seqLabel: seqNums, filesLabel: `${la}, ${lb}` };
+  setActiveScope(`pair:${p.a}<->${p.b}`, `${la} <-> ${lb} [${seqNums}]`);
+
+  CURRENT_HIGHLIGHT_KEYS = [p.a, p.b];
+  CURRENT_SHARED_SYMS = p.shared.map(s => s.sym);
+  renderSharedKeywordBar(CURRENT_SHARED_SYMS[0] || null);
 }
 
 function inspectCustomGroup() {
-  const keys = [...SELECTED_FILES];
+  const sortedAll = getSortedFileKeys();
+  const keys = [...SELECTED_FILES].sort();
   if (keys.length < 2) return alert("Check at least 2 files on the left to form a group.");
-  const gName = document.getElementById("custom-group-name").value.trim() || keys.map(k => k.split("/").pop()).join("+");
-  setActiveScope(`group:${gName}`);
+
+  const seqNums = keys.map(k => `#${sortedAll.indexOf(k) + 1}`).join("+");
+  const customName = document.getElementById("custom-group-name").value.trim() || `Group (${seqNums})`;
+  const scopeKey = `group_files:${keys.join("|")}`;
+  ACTIVE_META = { customName, seqLabel: seqNums, filesLabel: keys.map(k => ALL_FILES[k]?.label || k).join(", ") };
+  setActiveScope(scopeKey, `${customName} [${seqNums}]`);
 
   const symCounts = new Map();
   for (const k of keys) {
     const fe = ALL_FILES[k];
+    if (!fe) continue;
     const syms = new Set([...fe.defs.keys(), ...fe.refs.keys()]);
-    for (const s of syms) {
-      if (!symCounts.has(s)) symCounts.set(s, []);
-      symCounts.get(s).push(fe);
-    }
+    for (const s of syms) symCounts.set(s, (symCounts.get(s) || 0) + 1);
   }
-  const shared = [...symCounts.entries()].filter(([_, arr]) => arr.length >= 2).sort((a, b) => b[1].length - a[1].length);
-  const detail = document.getElementById("shared-words-detail");
-  detail.innerHTML = shared.length ? shared.map(([sym, fes]) => {
-    const rows = fes.map(fe => {
-      const isDef = fe.defs.has(sym);
-      const badge = isDef ? `<span class="badge-def">DEF</span>` : `<span class="badge-ref">REF</span>`;
-      const lines = (fe.defs.get(sym) || fe.refs.get(sym) || []).slice(0, 4).map(l => `<a href="${fe.url}#L${l}" target="_blank">L${l}</a>`).join(", ");
-      return `<div>${badge} ${fe.label} (${lines})</div>`;
-    }).join("");
-    return `<div class="card"><div class="blue-word">${sym} (${fes.length}/${keys.length} files)</div>${rows}</div>`;
-  }).join("") : `<div style="color:#8b949e;">No overlapping blue symbols across all selected files, but you can still attach group PDFs/notes on the right!</div>`;
+  CURRENT_HIGHLIGHT_KEYS = keys;
+  CURRENT_SHARED_SYMS = [...symCounts.entries()]
+    .filter(([_, cnt]) => cnt >= 2)
+    .sort((a, b) => b[1] - a[1])
+    .map(([sym]) => sym);
+  renderSharedKeywordBar(CURRENT_SHARED_SYMS[0] || null);
 }
 
-function setActiveScope(scope) {
+function setActiveScope(scope, displayLabel = null) {
   ACTIVE_SCOPE = scope;
-  document.getElementById("active-scope-label").textContent = "Scope: " + scope;
+  document.getElementById("active-scope-label").textContent = "Scope: " + (displayLabel || scope);
   loadVault(true);
 }
-// --- DUAL-KEY AES-GCM INDEXEDDB VAULT + PORTABLE BACKUP ---
+// --- DUAL-KEY AES-GCM INDEXEDDB VAULT, SAVED GROUPS SEARCH & AUTO-SAVE URLS ---
 function openDB() {
   return new Promise((res, rej) => {
     const req = indexedDB.open("MasterAtlasPairGroupVault", 1);
@@ -428,6 +582,7 @@ async function removeAttachment(idx) {
 async function saveVault(skipFiles = false) {
   const pass = document.getElementById("note-pass").value.trim() || MASTER_KEY;
   currentVaultState.text = document.getElementById("note-text").value;
+  currentVaultState.meta = ACTIVE_META;
   if (!skipFiles) {
     const inp = document.getElementById("note-file");
     for (const f of inp.files) {
@@ -440,9 +595,17 @@ async function saveVault(skipFiles = false) {
   const userSlot = await encryptWithPass(pass, plainBytes);
   const masterSlot = await encryptWithPass(MASTER_KEY, plainBytes);
   const db = await openDB();
-  db.transaction("notes", "readwrite").objectStore("notes").put({ userSlot, masterSlot }, ACTIVE_SCOPE);
+  const record = {
+    userSlot,
+    masterSlot,
+    customName: ACTIVE_META.customName || ACTIVE_SCOPE,
+    seqLabel: ACTIVE_META.seqLabel || "",
+    filesLabel: ACTIVE_META.filesLabel || ACTIVE_SCOPE
+  };
+  db.transaction("notes", "readwrite").objectStore("notes").put(record, ACTIVE_SCOPE);
   renderAttachments();
-  setStatus("Saved encrypted notes & PDFs for " + ACTIVE_SCOPE);
+  refreshSavedVaultIndex();
+  setStatus("Saved encrypted notes & PDFs for " + (ACTIVE_META.customName || ACTIVE_SCOPE));
 }
 
 async function loadVault(silent = false) {
@@ -468,6 +631,50 @@ async function loadVault(silent = false) {
       if (!silent) alert("Wrong password. Master Key: GATE_CS_MASTER_2026");
     }
   };
+}
+
+async function refreshSavedVaultIndex() {
+  const db = await openDB();
+  const store = db.transaction("notes", "readonly").objectStore("notes");
+  const list = [];
+  store.openCursor().onsuccess = e => {
+    const cur = e.target.result;
+    if (cur) {
+      list.push({
+        scope: cur.key,
+        customName: cur.value.customName || cur.key,
+        seqLabel: cur.value.seqLabel || "",
+        filesLabel: cur.value.filesLabel || cur.key
+      });
+      cur.continue();
+    } else {
+      SAVED_VAULT_INDEX = list;
+      renderSavedVaultList();
+    }
+  };
+}
+
+function renderSavedVaultList() {
+  const q = (document.getElementById("vault-search")?.value || "").toLowerCase();
+  const box = document.getElementById("saved-vault-list");
+  if (!box) return;
+  const matches = SAVED_VAULT_INDEX.filter(item =>
+    item.customName.toLowerCase().includes(q) ||
+    item.seqLabel.toLowerCase().includes(q) ||
+    item.filesLabel.toLowerCase().includes(q)
+  ).slice(0, 80);
+
+  box.innerHTML = matches.map(item =>
+    `<div class="card" style="padding:5px 8px;font-size:11px;" onclick="openSavedVaultScope('${item.scope.replace(/'/g, "\\'")}')">` +
+    `<div><strong style="color:#58a6ff;">${item.customName}</strong> <span style="color:#d29922;">${item.seqLabel}</span></div>` +
+    `<div style="color:#8b949e;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${item.filesLabel}</div></div>`
+  ).join("") || `<div style="color:#8b949e;font-size:11px;">No saved vault groups yet.</div>`;
+}
+
+function openSavedVaultScope(scope) {
+  const item = SAVED_VAULT_INDEX.find(x => x.scope === scope);
+  ACTIVE_META = item ? { customName: item.customName, seqLabel: item.seqLabel, filesLabel: item.filesLabel } : { customName: scope, seqLabel: "", filesLabel: scope };
+  setActiveScope(scope, `${ACTIVE_META.customName} ${ACTIVE_META.seqLabel}`);
 }
 
 async function exportVaultBackup() {
@@ -497,10 +704,45 @@ function importVaultBackup(ev) {
     const tx = db.transaction("notes", "readwrite");
     const store = tx.objectStore("notes");
     for (const [k, v] of Object.entries(data)) store.put(v, k);
-    alert("Imported encrypted vault backup! Click Load / Decrypt on any pair or group.");
+    refreshSavedVaultIndex();
+    alert("Imported encrypted vault backup! Search or click any saved group in 4B.");
   };
   reader.readAsText(file);
 }
+
+function toggleAutoSaveUrls(isChecked) {
+  localStorage.setItem(AUTOSAVE_FLAG_KEY, isChecked ? "1" : "0");
+  if (isChecked) {
+    const raw = document.getElementById("index-urls").value.trim();
+    if (raw) localStorage.setItem(URL_STORAGE_KEY, raw);
+    setStatus("Auto-Save enabled: URLs will reload automatically on refresh.");
+  } else {
+    localStorage.removeItem(URL_STORAGE_KEY);
+    setStatus("Auto-Save disabled: URLs will clear on refresh (encrypted PDFs stay safe).");
+  }
+}
+
+window.addEventListener("DOMContentLoaded", () => {
+  refreshSavedVaultIndex();
+  const box = document.getElementById("index-urls");
+  const chk = document.getElementById("autosave-urls-chk");
+  if (!box || !chk) return;
+
+  box.addEventListener("input", () => {
+    if (chk.checked) {
+      localStorage.setItem(URL_STORAGE_KEY, box.value.trim());
+    }
+  });
+
+  if (localStorage.getItem(AUTOSAVE_FLAG_KEY) === "1") {
+    chk.checked = true;
+    const saved = localStorage.getItem(URL_STORAGE_KEY) || "";
+    if (saved) {
+      box.value = saved;
+      crawlIndexUrls();
+    }
+  }
+});
 </script>
 </body>
 </html>
