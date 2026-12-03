@@ -192,7 +192,7 @@ pairKey = first + "|||" + second</pre>
       </li>
     </ul>
   </div>
-  <h2>6. UI Buttons &amp; Controls Manual: Exact Roles, Storage Scope &amp; Safe Workflows</h2>
+    <h2>6. UI Buttons &amp; Controls Manual: Exact Roles, Storage Scope &amp; Safe Workflows</h2>
   <table>
     <thead>
       <tr><th>Button / Control</th><th>Location</th><th>Exact Role &amp; What It Modifies</th><th>Does It Touch Saved PDFs on Disk?</th></tr>
@@ -255,34 +255,56 @@ pairKey = first + "|||" + second</pre>
     </tbody>
   </table>
 
-  <h2>7. Deep-Dive FAQ: Section 4B, Clean Group Switching, Deletion &amp; Key Stability</h2>
+  <h2>7. Deep-Dive FAQ: Section 4B, N-File Groups, Persistence, Clean Switching &amp; Key Stability</h2>
 
   <div class="card">
-    <h3>Q1. How Do I Start a Brand-New Group Without Mixing Old Files or Touching Old Saved Groups?</h3>
-    <ol>
-      <li><strong>Save your current group first:</strong> Click <strong>Save / Append PDFs</strong> in Section 5 so your current group is locked onto disk in Section 4B.</li>
-      <li><strong>Click <code>New Group</code> (next to <code>Map Group</code> in Section 2):</strong> This resets checked files to <code>0 picked</code>, clears the Custom Group Name box, and resets the Section 5 editor to blank while keeping all previously saved groups in Section 4B completely safe on disk.</li>
-      <li><strong>Pick new files &amp; click <code>Map Group</code>:</strong> Even if you reuse the same display name, a different set of files produces a distinct canonical key (<code>group_files:file1|file2|...</code>) and never overwrites an earlier group.</li>
-    </ol>
+    <h3>Q1. Is Section 4B Restricted to 2 Files, or Can I Group 3, 10, or 50+ Files?</h3>
+    <p><strong>No 2-file limit exists.</strong> Section 4B stores both <strong>2-file pairs</strong> (<code>pair:FileA&lt;-&gt;FileB</code>) and <strong>arbitrary N-file custom groups</strong> (<code>group_files:File1|File2|File3|...</code>). You can check 3, 10, or 50+ files across completely different repositories in Section 2, click <strong>Map Group</strong>, and save notes/PDFs for the entire group in Section 5.</p>
   </div>
 
   <div class="card">
-    <h3>Q2. How Do I Search for Old Saved Groups and Delete One (or Wipe Everything)?</h3>
+    <h3>Q2. How Does Section 4B Save, How Is It Locked, and Is It 100% Local?</h3>
     <ul>
-      <li><strong>Searching by any clue in Section 4B:</strong> Type any part of your <strong>Custom Group Name</strong> (e.g., <code>Zero-Copy Pipeline</code>), any <strong>file path or repo name</strong> (e.g., <code>merge-ort.c</code> or <code>v8-5.9</code>), or any <strong><code>#number</code> sequence tag</strong> (e.g., <code>#13</code> or <code>#13&lt;-&gt;#31</code>) into the Section 4B search input.</li>
-      <li><strong>Deleting a single old group:</strong> Click the red <strong><code>&times;</code></strong> button on the right side of that group's card in Section 4B, then click <strong>OK</strong>. That permanently removes that group's notes and PDFs from IndexedDB while leaving all other groups untouched.</li>
-      <li><strong>Deleting ALL saved groups at once (full database reset):</strong> Download a backup first via <strong>Export Vault (.json)</strong> if desired, then open browser DevTools (<code>F12</code> &rarr; <strong>Application</strong> &rarr; <strong>IndexedDB</strong> &rarr; <strong><code>MasterAtlasPairGroupVault</code></strong> &rarr; <strong>Delete database</strong>).</li>
+      <li><strong>100% Local Disk Storage:</strong> All Section 4B records live inside your browser's local <strong>IndexedDB (<code>MasterAtlasPairGroupVault</code>)</strong> on your hard drive. Nothing is uploaded to GitHub or any external server.</li>
+      <li><strong>Dual-Key AES-256-GCM Lockbox:</strong> Notes and binary PDF/image byte arrays are encrypted with <strong>PBKDF2 (100,000 SHA-256 iterations) + AES-256-GCM</strong> into two independent cryptographic slots: <code>userSlot</code> (your custom password) and <code>masterSlot</code> (your <code>GATE_CS_MASTER_2026</code> recovery key). Only human-readable search labels (<code>customName</code>, <code>seqLabel</code>, <code>filesLabel</code>) stay unencrypted so Section 4B can search your saved groups before decryption.</li>
     </ul>
   </div>
 
   <div class="card">
-    <h3>Q3. Is Section 4B Restricted to 2 Files, and Is It 100% Local?</h3>
-    <p><strong>No 2-file limit exists, and 100% of storage is local to your browser.</strong> Section 4B handles both <strong>2-file pairs</strong> and <strong>arbitrary N-file custom groups</strong> (3, 10, or 50+ files across any repos). All data lives locally inside IndexedDB on your hard drive and is encrypted with Dual-Key <strong>PBKDF2 (100,000 SHA-256 iterations) + AES-256-GCM</strong> (<code>userSlot</code> + <code>masterSlot</code>).</p>
+    <h3>Q3. If I Clear Section 2 and Build a New Group, Does My Old Group Persist in 4B?</h3>
+    <ul>
+      <li><strong>Yes — old groups persist permanently in 4B.</strong> Clicking <strong>New Group</strong>, <strong>Clear Picked</strong>, or <strong>Wipe All Trees</strong> only clears temporary browser RAM (<code>ALL_FILES</code> and <code>SELECTED_FILES</code>). Every previously saved group remains intact on disk in Section 4B.</li>
+      <li><strong>How to delete a saved group:</strong> Click the red <strong><code>&times;</code></strong> button next to that specific entry in Section 4B and confirm <strong>OK</strong> to permanently remove it and its attached PDFs from IndexedDB.</li>
+    </ul>
   </div>
 
   <div class="card">
-    <h3>Q4. Does Adding or Wiping Repos on the Fly Change Saved Vault Keys or Hashes?</h3>
-    <p><strong>Never.</strong> While visual sequence numbers (<code>#1, #2, #3...</code>) re-sort alphabetically for the currently loaded RAM session, saved IndexedDB records are permanently keyed by exact canonical file paths (<code>group_files:repoA/milestone1/file1.py|repoB/milestone2/file2.cpp</code>)—never by transient <code>#N</code> numbers or volatile hashes. Adding or wiping repos on the fly will never break or detach any saved group's PDFs.</p>
+    <h3>Q4. How Are Multiple Repos Numbered, and Does Adding/Wiping Repos Change Keys or Hashes?</h3>
+    <ul>
+      <li><strong>Display Numbering (<code>#1, #2, #3...</code>):</strong> All currently loaded files are sorted alphabetically by their canonical path (<code>&lt;repo&gt;/&lt;milestone&gt;/&lt;filepath&gt;</code>) and assigned <code>#1</code> through <code>#N</code>. Adding a new repo or wiping an existing tree shifts the visual <code>#N</code> display numbers for the current RAM session.</li>
+      <li><strong>Zero Key/Hash Shift on Saved Vault Records:</strong> IndexedDB records are <strong>never</strong> keyed by transient <code>#N</code> numbers or volatile hashes. Instead, every group key is built from the exact sorted canonical file paths:
+        <pre>group_files:repoA/milestone1/file1.py|repoB/milestone2/file2.cpp|repoC/file3.h</pre>
+        Because canonical paths never change when other repos are added or wiped on the fly, your saved PDFs and notes remain permanently bound to those exact files forever.
+      </li>
+    </ul>
+  </div>
+
+  <div class="card">
+    <h3>Q5. Step-by-Step: How Do I Start a Brand-New Group Without Mixing Old Files?</h3>
+    <ol>
+      <li><strong>Save your current group first:</strong> Click <strong>Save / Append PDFs</strong> in Section 5 so your current group is locked onto disk in Section 4B.</li>
+      <li><strong>Click <code>New Group</code> (next to <code>Map Group</code> in Section 2):</strong> This 1-click reset clears all checked boxes (<code>0 picked</code>), erases the Custom Group Name box, resets the active scope to <code>global:atlas</code>, and clears the Section 5 editor while leaving all previously saved groups in Section 4B untouched on disk.</li>
+      <li><strong>Pick new files &amp; click <code>Map Group</code>:</strong> Even if two groups share the same Custom Group Name, different file sets produce distinct canonical keys (<code>group_files:file1|file2|...</code>) and never overwrite each other.</li>
+    </ol>
+  </div>
+
+  <div class="card">
+    <h3>Q6. How Do I Search for Old Saved Groups and Delete One (or Wipe Everything)?</h3>
+    <ul>
+      <li><strong>Searching by any clue in Section 4B:</strong> Type any part of your <strong>Custom Group Name</strong> (e.g., <code>Zero-Copy Pipeline</code>), any <strong>file path or repo name</strong> (e.g., <code>merge-ort.c</code> or <code>v8-5.9</code>), or any <strong><code>#number</code> sequence tag</strong> (e.g., <code>#13</code> or <code>#13&lt;-&gt;#31</code>) into the Section 4B search box.</li>
+      <li><strong>Deleting a single old group:</strong> Click the red <strong><code>&times;</code></strong> button on the right side of that group's card in Section 4B, then click <strong>OK</strong>. That permanently removes that group's notes and PDFs from IndexedDB while leaving all other groups and external <code>.json</code> backups untouched.</li>
+      <li><strong>Deleting ALL saved groups at once (full database wipe):</strong> Download a backup first via <strong>Export Vault (.json)</strong> if desired, then open browser DevTools (<code>F12</code> &rarr; <strong>Application</strong> &rarr; <strong>IndexedDB</strong> &rarr; <strong><code>MasterAtlasPairGroupVault</code></strong> &rarr; <strong>Delete database</strong>).</li>
+    </ul>
   </div>
 
 
