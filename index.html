@@ -6,53 +6,51 @@
 <style>
   * { box-sizing: border-box; }
   body { margin: 0; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; background: #0d1117; color: #c9d1d9; display: flex; flex-direction: column; height: 100vh; }
-  header { background: #161b22; padding: 12px 18px; border-bottom: 1px solid #30363d; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
-  button, input, select, textarea { background: #21262d; color: #c9d1d9; border: 1px solid #30363d; border-radius: 6px; padding: 6px 10px; font-family: inherit; font-size: 12px; }
+  header { background: #161b22; padding: 10px 16px; border-bottom: 1px solid #30363d; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  button, input, select, textarea { background: #21262d; color: #c9d1d9; border: 1px solid #30363d; border-radius: 6px; padding: 5px 9px; font-family: inherit; font-size: 12px; }
   button { cursor: pointer; }
   button:hover { border-color: #58a6ff; }
   .btn-primary { border-color: #3fb950; color: #3fb950; font-weight: bold; }
   .btn-danger { border-color: #ff7b72; color: #ff7b72; }
-  .layout { display: grid; grid-template-columns: 350px 1fr 390px; flex: 1; overflow: hidden; }
+  .btn-accent { border-color: #58a6ff; color: #58a6ff; background: #1f6feb22; font-weight: bold; }
+  .layout { display: grid; grid-template-columns: 350px 1fr 400px; flex: 1; overflow: hidden; }
   .pane { border-right: 1px solid #30363d; overflow-y: auto; padding: 12px; display: flex; flex-direction: column; gap: 10px; }
   .pane:last-child { border-right: none; }
   h3 { margin: 0 0 6px 0; font-size: 13px; color: #58a6ff; border-bottom: 1px solid #30363d; padding-bottom: 6px; }
   .card { background: #161b22; border: 1px solid #30363d; border-radius: 6px; padding: 8px; font-size: 12px; cursor: pointer; }
   .card:hover, .card.active { border-color: #58a6ff; background: #1f6feb18; }
-  .badge-def { background: #2ea04333; color: #3fb950; padding: 1px 6px; border-radius: 4px; font-size: 11px; }
-  .badge-ref { background: #d2992233; color: #d29922; padding: 1px 6px; border-radius: 4px; font-size: 11px; }
   .blue-word { color: #79c0ff; font-weight: bold; }
   .drop-zone { border: 1px dashed #58a6ff; border-radius: 6px; padding: 10px; text-align: center; color: #8b949e; }
+  .modal-backdrop { display: none; position: fixed; inset: 0; background: #000000aa; z-index: 100; align-items: center; justify-content: center; }
+  .modal-box { background: #161b22; border: 1px solid #58a6ff; border-radius: 10px; padding: 18px; width: 640px; max-width: 94vw; max-height: 85vh; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; box-shadow: 0 12px 32px #000; }
   a { color: #58a6ff; text-decoration: none; }
   a:hover { text-decoration: underline; }
 </style>
 </head>
 <body>
 <header>
-  <strong style="color:#f0f6fc;">Master Architecture Atlas (Bidirectional Blue-Word &amp; Multi-PDF Mapper)</strong>
-  <button class="btn-primary" onclick="crawlIndexUrls()">Crawl GitHub Pages Index URLs</button>
-  <button onclick="loadLocalFolder()">Load Local HTML Folder</button>
-  <button onclick="exportVaultBackup()">Export Encrypted Vault (.json)</button>
+  <strong style="color:#f0f6fc;">Master Architecture Atlas</strong>
+  <button class="btn-accent" onclick="openModal('source-modal')">🔍 Add Index URL / Local Folder</button>
+  <button class="btn-primary" onclick="loadAllCrossRepoMedia()">📂 Load All PDFs / Images (All Repos)</button>
+  <button onclick="exportVaultBackup()">Export Vault (.json)</button>
   <button onclick="document.getElementById('import-vault').click()">Import Vault</button>
   <input type="file" id="import-vault" accept=".json" style="display:none" onchange="importVaultBackup(event)">
   <label style="display:flex;align-items:center;gap:5px;font-size:12px;color:#d29922;cursor:pointer;">
     <input type="checkbox" id="autosave-urls-chk" onchange="toggleAutoSaveUrls(this.checked)">
-    Auto-Save &amp; Reload URLs on Refresh
+    Auto-Save &amp; Reload URLs
   </label>
-  <a href="guide.html" target="_blank" style="background:#1f6feb22;border:1px solid #58a6ff;color:#58a6ff;padding:5px 10px;border-radius:6px;font-size:12px;font-weight:bold;text-decoration:none;">Documentation / Help Guide</a>
+  <a href="guide.html" target="_blank" style="background:#1f6feb22;border:1px solid #58a6ff;color:#58a6ff;padding:5px 9px;border-radius:6px;font-size:12px;font-weight:bold;text-decoration:none;">Guide</a>
   <span id="status" style="color:#8b949e;font-size:12px;">Ready</span>
 </header>
 <div class="layout">
-  <!-- ROOM 1 (LEFT): URL Feeder, Per-Repo RAM Meter & Deterministic Custom Group Builder -->
+  <!-- ROOM 1 (LEFT): Per-Repo RAM Meter & Deterministic Custom Group Builder -->
   <div class="pane">
-    <h3>1. Supply Front index.html URLs (1 per line)</h3>
-    <textarea id="index-urls" rows="4" placeholder="Paste GitHub Pages index.html URLs here (1 per line)..."></textarea>
-
     <div style="display:flex;justify-content:space-between;align-items:center;">
-      <strong style="font-size:12px;color:#d29922;">Loaded Repo Trees (RAM Meter)</strong>
+      <strong style="font-size:12px;color:#d29922;">1. Loaded Repo Trees (RAM Meter)</strong>
       <button class="btn-danger" style="padding:2px 8px;font-size:11px;" onclick="wipeAllRepos()">Wipe All Trees</button>
     </div>
     <div id="loaded-repos-list" style="display:flex;flex-direction:column;gap:4px;">
-      <div style="color:#8b949e;font-size:11px;">No trees loaded in RAM.</div>
+      <div style="color:#8b949e;font-size:11px;">No trees loaded in RAM. Click 🔍 above to add URLs or folders.</div>
     </div>
 
     <h3>2. Select Files for Custom Group</h3>
@@ -64,10 +62,10 @@
     <div id="file-checklist" style="display:flex;flex-direction:column;gap:4px;"></div>
   </div>
 
-  <!-- ROOM 2 (CENTER): Bidirectional File Pairs + Slider & Single-Keyword Spotlight -->
+  <!-- ROOM 2 (CENTER): Bidirectional File Pairs + Dual-Synced Range Inputs & Single-Keyword Spotlight -->
   <div class="pane">
     <h3>3. Bidirectional File-to-File Edges (Click Any Pair)</h3>
-    <input type="text" id="pair-filter" placeholder="Filter pairs by filename or blue symbol..." oninput="onPairFilterChange()">
+    <input type="text" id="pair-filter" placeholder="Filter pairs by filename, #rank, or blue symbol..." oninput="onPairFilterChange()">
     <div id="pairs-list" style="display:flex;flex-direction:column;gap:6px;"></div>
 
     <h3 style="margin-top:12px;">4. Shared Blue Words (Click 1 Keyword Pill for DEF &amp; REF)</h3>
@@ -86,8 +84,8 @@
 
     <h3>5. Pair / Group Encrypted Multi-PDF Vault</h3>
     <div id="active-scope-label" style="color:#3fb950;font-size:12px;">Scope: global:atlas</div>
-    <small style="color:#8b949e;">Default / Master Recovery Key: <code>GATE_CS_MASTER_2026</code></small>
-    <input type="password" id="note-pass" value="GATE_CS_MASTER_2026" placeholder="Password or Master Key">
+    <small style="color:#8b949e;">Custom Password (falls back to <code>GATE_CS_MASTER_2026</code>):</small>
+    <input type="password" id="note-pass" value="GATE_CS_MASTER_2026" placeholder="Custom password or Master Key">
     <textarea id="note-text" rows="7" placeholder="Write architectural synthesis notes linking this pair or custom group of files..."></textarea>
     <div class="drop-zone">
       Drop / Append PDFs or Diagrams for this Pair/Group:
@@ -100,6 +98,35 @@
     <div id="attachments-list"></div>
   </div>
 </div>
+
+<!-- POPUP 1: 🔍 Add GitHub Pages Index URLs or Local Folders -->
+<div id="source-modal" class="modal-backdrop" onclick="if(event.target===this) closeModal('source-modal')">
+  <div class="modal-box">
+    <div style="display:flex;justify-content:space-between;align-items:center;">
+      <strong style="color:#58a6ff;font-size:14px;">🔍 Load GitHub Pages Index URLs or Local HTML Folders</strong>
+      <button onclick="closeModal('source-modal')">✕</button>
+    </div>
+    <label style="font-size:12px;color:#8b949e;">Paste root or milestone <code>index.html</code> URLs (1 per line):</label>
+    <textarea id="index-urls" rows="6" placeholder="https://github.io"></textarea>
+    <div style="display:flex;flex-wrap:wrap;gap:8px;">
+      <button class="btn-primary" onclick="crawlIndexUrls(); closeModal('source-modal');">Crawl GitHub Pages URLs</button>
+      <button class="btn-accent" onclick="loadLocalFolder(); closeModal('source-modal');">Pick Local HTML Folder (NetSurf, Blender...)</button>
+      <button onclick="reopenSavedLocalHandles(); closeModal('source-modal');">Re-Open Previously Picked Local Folders</button>
+    </div>
+  </div>
+</div>
+
+<!-- POPUP 2: 📂 Unified Cross-Repo PDF & Image Gallery -->
+<div id="media-modal" class="modal-backdrop" onclick="if(event.target===this) closeModal('media-modal')">
+  <div class="modal-box" style="width:820px;">
+    <div style="display:flex;justify-content:space-between;align-items:center;">
+      <strong style="color:#3fb950;font-size:14px;">📂 All Decrypted PDFs &amp; Images Across All Repos (Current Origin)</strong>
+      <button onclick="closeModal('media-modal')">✕</button>
+    </div>
+    <input type="text" id="media-filter" placeholder="Filter PDFs/images by filename, repo DB, scope, or date..." oninput="renderMediaGallery()">
+    <div id="media-gallery-list" style="display:flex;flex-direction:column;gap:6px;"></div>
+  </div>
+</div>
 <script>
 const MASTER_KEY = "GATE_CS_MASTER_2026";
 const URL_STORAGE_KEY = "MasterAtlas_SavedIndexUrls";
@@ -109,17 +136,28 @@ let ALL_FILES = {};      // key -> { repoRoot, label, url, defs: Map(sym -> [lin
 let ALL_PAIRS = [];      // [{ a, b, shared: [{ sym, aRole, bRole, aLines, bLines }] }]
 let SORTED_FILE_KEYS = [];
 let SELECTED_FILES = new Set();
-let FILE_WINDOW_OFFSET = 0;
-let PAIR_WINDOW_OFFSET = 0;
+let FILE_RANGE_START = 1;
+let FILE_RANGE_END = 150;
+let PAIR_RANGE_START = 1;
+let PAIR_RANGE_END = 100;
 let CURRENT_SHARED_SYMS = [];
 let CURRENT_HIGHLIGHT_KEYS = [];
 let ACTIVE_SCOPE = "global:atlas";
 let ACTIVE_META = { customName: "", seqLabel: "", filesLabel: "" };
 let SAVED_VAULT_INDEX = [];
+let ALL_CROSS_REPO_MEDIA = [];
 let currentVaultState = { text: "", attachments: [] };
 
 function setStatus(msg) {
   document.getElementById("status").textContent = msg;
+}
+
+function openModal(id) {
+  document.getElementById(id).style.display = "flex";
+}
+
+function closeModal(id) {
+  document.getElementById(id).style.display = "none";
 }
 
 function ensureFileEntry(repoRoot, key, label, url) {
@@ -144,7 +182,7 @@ function renderLoadedRepos() {
     return `<div style="display:flex;justify-content:space-between;align-items:center;background:#161b22;border:1px solid #30363d;padding:4px 8px;border-radius:4px;font-size:11px;">` +
       `<span><strong>${repo}</strong> (${cnt} files, ~${mb} MB RAM)</span>` +
       `<button class="btn-danger" style="padding:1px 6px;font-size:10px;" onclick="wipeRepoTree('${repo.replace(/'/g, "\\'")}')">Wipe Tree</button></div>`;
-  }).join("") || `<div style="color:#8b949e;font-size:11px;">No trees loaded in RAM.</div>`;
+  }).join("") || `<div style="color:#8b949e;font-size:11px;">No trees loaded in RAM. Click 🔍 above to add URLs or folders.</div>`;
 }
 
 function wipeRepoTree(repoRoot) {
@@ -186,6 +224,9 @@ function ingestXrefObject(repoRoot, baseLabel, baseUrl, xrefObj) {
 async function crawlIndexUrls() {
   const raw = document.getElementById("index-urls").value.trim();
   if (!raw) return alert("Paste at least one GitHub Pages index.html URL first.");
+  if (document.getElementById("autosave-urls-chk")?.checked) {
+    localStorage.setItem(URL_STORAGE_KEY, raw);
+  }
   const urls = raw.split(/\s+/).filter(Boolean);
   setStatus("Crawling index.html & xref_index.js...");
 
@@ -238,44 +279,75 @@ async function crawlIndexUrls() {
   buildBidirectionalGraph();
 }
 
+async function saveDirHandle(name, handle) {
+  const db = await openDB();
+  db.transaction("handles", "readwrite").objectStore("handles").put(handle, name);
+}
+
+async function processDirectoryHandle(dirHandle) {
+  const repoRoot = dirHandle.name;
+  setStatus(`Scanning local folder: ${repoRoot}...`);
+
+  async function walk(handle, prefix) {
+    for await (const [name, entry] of handle.entries()) {
+      const rel = prefix ? `${prefix}/${name}` : name;
+      if (entry.kind === "directory") {
+        await walk(entry, rel);
+      } else if (name === "xref_index.js") {
+        const file = await entry.getFile();
+        const txt = await file.text();
+        const jsonStr = txt.replace(/^window\.XREF_INDEX\s*=\s*/, "").replace(/;\s*$/, "");
+        const tagPrefix = prefix || repoRoot;
+        ingestXrefObject(repoRoot, `${repoRoot}/${tagPrefix}`, `${prefix ? prefix + "/" : ""}`, JSON.parse(jsonStr));
+      } else if (name.endsWith(".html") && name !== "index.html" && !prefix) {
+        const file = await entry.getFile();
+        const txt = await file.text();
+        const key = `${repoRoot} :: ${rel}`;
+        const fe = ensureFileEntry(repoRoot, key, `${repoRoot}/${rel}`, rel);
+        for (const m of txt.matchAll(/id="L(\d+)"[\s\S]*?<span class="(?:sym|ipc)"[^>]*>([a-zA-Z_]\w{2,})<\/span>/g)) {
+          const line = Number(m[1]), sym = m[2];
+          if (!fe.refs.has(sym)) fe.refs.set(sym, []);
+          fe.refs.get(sym).push(line);
+        }
+      }
+    }
+  }
+  await walk(dirHandle, "");
+}
+
 async function loadLocalFolder() {
   if (!window.showDirectoryPicker) {
     return alert("Your browser does not support showDirectoryPicker(). Use Chrome/Edge or serve locally via python3 -m http.server.");
   }
   try {
     const dirHandle = await window.showDirectoryPicker();
-    const repoRoot = dirHandle.name;
-    setStatus(`Scanning local folder: ${repoRoot}...`);
-
-    async function walk(handle, prefix) {
-      for await (const [name, entry] of handle.entries()) {
-        const rel = prefix ? `${prefix}/${name}` : name;
-        if (entry.kind === "directory") {
-          await walk(entry, rel);
-        } else if (name === "xref_index.js") {
-          const file = await entry.getFile();
-          const txt = await file.text();
-          const jsonStr = txt.replace(/^window\.XREF_INDEX\s*=\s*/, "").replace(/;\s*$/, "");
-          const tagPrefix = prefix || repoRoot;
-          ingestXrefObject(repoRoot, `${repoRoot}/${tagPrefix}`, `${prefix ? prefix + "/" : ""}`, JSON.parse(jsonStr));
-        } else if (name.endsWith(".html") && name !== "index.html" && !prefix) {
-          const file = await entry.getFile();
-          const txt = await file.text();
-          const key = `${repoRoot} :: ${rel}`;
-          const fe = ensureFileEntry(repoRoot, key, `${repoRoot}/${rel}`, rel);
-          for (const m of txt.matchAll(/id="L(\d+)"[\s\S]*?<span class="(?:sym|ipc)"[^>]*>([a-zA-Z_]\w{2,})<\/span>/g)) {
-            const line = Number(m[1]), sym = m[2];
-            if (!fe.refs.has(sym)) fe.refs.set(sym, []);
-            fe.refs.get(sym).push(line);
-          }
-        }
-      }
+    if (document.getElementById("autosave-urls-chk")?.checked) {
+      await saveDirHandle(dirHandle.name, dirHandle);
     }
-    await walk(dirHandle, "");
+    await processDirectoryHandle(dirHandle);
     buildBidirectionalGraph();
   } catch (e) {
     if (e.name !== "AbortError") alert("Local folder read error: " + e.message);
   }
+}
+
+async function reopenSavedLocalHandles() {
+  const db = await openDB();
+  const store = db.transaction("handles", "readonly").objectStore("handles");
+  const handles = [];
+  store.openCursor().onsuccess = async e => {
+    const cur = e.target.result;
+    if (cur) { handles.push(cur.value); cur.continue(); }
+    else {
+      if (!handles.length) return alert("No saved local folders yet. Pick a folder with Auto-Save ticked first.");
+      for (const h of handles) {
+        if ((await h.requestPermission({ mode: "read" })) === "granted") {
+          await processDirectoryHandle(h);
+        }
+      }
+      buildBidirectionalGraph();
+    }
+  };
 }
 function getSortedFileKeys() {
   SORTED_FILE_KEYS = Object.keys(ALL_FILES).sort();
@@ -313,15 +385,35 @@ function buildBidirectionalGraph() {
     }
   }
 
-  ALL_PAIRS = [...pairMap.values()].sort((x, y) => y.shared.length - x.shared.length);
+  // Strict total order: shared count DESC, then canonical file A ASC, then canonical file B ASC -> unique rank #
+  ALL_PAIRS = [...pairMap.values()].sort((x, y) =>
+    (y.shared.length - x.shared.length) || x.a.localeCompare(y.a) || x.b.localeCompare(y.b)
+  );
+  FILE_RANGE_START = 1;
+  FILE_RANGE_END = Math.min(150, Math.max(1, Object.keys(ALL_FILES).length));
+  PAIR_RANGE_START = 1;
+  PAIR_RANGE_END = Math.min(100, Math.max(1, ALL_PAIRS.length));
+
   renderLoadedRepos();
   renderFileList();
   renderPairs();
-  setStatus(`Mapped ${Object.keys(ALL_FILES).length} files & ${ALL_PAIRS.length} bidirectional pairs`);
+  setStatus(`Mapped ${Object.keys(ALL_FILES).length} files & ${ALL_PAIRS.length} unique bidirectional pairs`);
 }
 
 function onFileFilterChange() {
-  FILE_WINDOW_OFFSET = 0;
+  FILE_RANGE_START = 1;
+  FILE_RANGE_END = 150;
+  renderFileList();
+}
+
+function updateFileRange(newStart, newEnd, maxTotal) {
+  const safeMax = Math.max(1, maxTotal);
+  let s = Math.max(1, Math.min(Number(newStart) || 1, safeMax));
+  let e = Math.max(s, Math.min(Number(newEnd) || s, safeMax));
+  // Cap single DOM render slice to 600 rows max for instant browser responsiveness
+  if (e - s > 600) e = s + 600;
+  FILE_RANGE_START = s;
+  FILE_RANGE_END = e;
   renderFileList();
 }
 
@@ -334,27 +426,28 @@ function renderFileList() {
     item.k.toLowerCase().includes(q) || (`#${item.num}`).includes(q)
   );
 
-  const winSize = Number(document.getElementById("file-win-size")?.value || 150);
-  if (FILE_WINDOW_OFFSET >= allMatches.length) FILE_WINDOW_OFFSET = 0;
-  const endIdx = Math.min(FILE_WINDOW_OFFSET + winSize, allMatches.length);
-  const shown = allMatches.slice(FILE_WINDOW_OFFSET, endIdx);
-  const maxOffset = Math.max(0, allMatches.length - winSize);
-  const stepSize = Math.max(10, Math.floor(maxOffset / 250));
+  const total = allMatches.length;
+  const s = total ? Math.max(1, Math.min(FILE_RANGE_START, total)) : 0;
+  const e = total ? Math.max(s, Math.min(FILE_RANGE_END, total)) : 0;
+  const shown = total ? allMatches.slice(s - 1, e) : [];
+  const winSpan = Math.max(1, e - s + 1);
 
   const controls = `
-    <div style="display:flex;flex-direction:column;gap:4px;background:#161b22;padding:6px;border-radius:6px;border:1px solid #30363d;margin-bottom:4px;">
+    <div style="display:flex;flex-direction:column;gap:5px;background:#161b22;padding:6px;border-radius:6px;border:1px solid #30363d;margin-bottom:4px;">
       <div style="display:flex;justify-content:space-between;align-items:center;font-size:11px;color:#8b949e;">
-        <span>Block <strong>${allMatches.length ? FILE_WINDOW_OFFSET + 1 : 0}–${endIdx}</strong> of <strong>${allMatches.length}</strong> (${SELECTED_FILES.size} picked)</span>
-        <select id="file-win-size" onchange="renderFileList()" style="padding:1px 4px;font-size:10px;">
-          <option value="150" ${winSize === 150 ? "selected" : ""}>150 / block</option>
-          <option value="300" ${winSize === 300 ? "selected" : ""}>300 / block</option>
-          <option value="500" ${winSize === 500 ? "selected" : ""}>500 / block</option>
-        </select>
+        <span>Total: <strong>${total}</strong> (${SELECTED_FILES.size} picked)</span>
+        <div style="display:flex;align-items:center;gap:4px;">
+          <input type="number" min="1" max="${Math.max(1, total)}" value="${s}" style="width:64px;padding:2px 4px;font-size:11px;"
+                 onchange="updateFileRange(this.value, ${e}, ${total})" title="Lower Limit">
+          <span>to</span>
+          <input type="number" min="1" max="${Math.max(1, total)}" value="${e}" style="width:64px;padding:2px 4px;font-size:11px;"
+                 onchange="updateFileRange(${s}, this.value, ${total})" title="Upper Limit">
+        </div>
       </div>
-      <input type="range" min="0" max="${maxOffset}" step="${stepSize}" value="${FILE_WINDOW_OFFSET}"
-             oninput="FILE_WINDOW_OFFSET = Number(this.value); renderFileList();" style="width:100%;padding:0;">
+      <input type="range" min="1" max="${Math.max(1, total)}" value="${s}" style="width:100%;padding:0;"
+             oninput="updateFileRange(this.value, Number(this.value) + ${winSpan - 1}, ${total})">
       <div style="display:flex;gap:4px;justify-content:space-between;">
-        <button style="padding:1px 6px;font-size:10px;" onclick="selectAllShown()">Select Block</button>
+        <button style="padding:1px 6px;font-size:10px;" onclick="selectAllShown()">Select ${s}–${e}</button>
         <button class="btn-danger" style="padding:1px 6px;font-size:10px;" onclick="SELECTED_FILES.clear(); renderFileList();">Clear Picked (${SELECTED_FILES.size})</button>
       </div>
     </div>`;
@@ -378,49 +471,60 @@ function selectAllShown() {
   const sortedAll = getSortedFileKeys();
   const indexedAll = sortedAll.map((k, i) => ({ k, num: i + 1 }));
   const allMatches = indexedAll.filter(item => item.k.toLowerCase().includes(q) || (`#${item.num}`).includes(q));
-  const winSize = Number(document.getElementById("file-win-size")?.value || 150);
-  allMatches.slice(FILE_WINDOW_OFFSET, FILE_WINDOW_OFFSET + winSize).forEach(item => SELECTED_FILES.add(item.k));
+  allMatches.slice(Math.max(0, FILE_RANGE_START - 1), FILE_RANGE_END).forEach(item => SELECTED_FILES.add(item.k));
   renderFileList();
 }
 
 function onPairFilterChange() {
-  PAIR_WINDOW_OFFSET = 0;
+  PAIR_RANGE_START = 1;
+  PAIR_RANGE_END = 100;
+  renderPairs();
+}
+
+function updatePairRange(newStart, newEnd, maxTotal) {
+  const safeMax = Math.max(1, maxTotal);
+  let s = Math.max(1, Math.min(Number(newStart) || 1, safeMax));
+  let e = Math.max(s, Math.min(Number(newEnd) || s, safeMax));
+  if (e - s > 500) e = s + 500;
+  PAIR_RANGE_START = s;
+  PAIR_RANGE_END = e;
   renderPairs();
 }
 
 function renderPairs() {
   const q = document.getElementById("pair-filter").value.toLowerCase();
   const box = document.getElementById("pairs-list");
-  const filtered = ALL_PAIRS.filter(p =>
-    p.a.toLowerCase().includes(q) || p.b.toLowerCase().includes(q) || p.shared.some(s => s.sym.toLowerCase().includes(q))
+  const indexedPairs = ALL_PAIRS.map((p, idx) => ({ p, rank: idx + 1 }));
+  const filtered = indexedPairs.filter(({ p, rank }) =>
+    (`#${rank}`).includes(q) || p.a.toLowerCase().includes(q) || p.b.toLowerCase().includes(q) || p.shared.some(s => s.sym.toLowerCase().includes(q))
   );
 
-  const winSize = Number(document.getElementById("pair-win-size")?.value || 100);
-  if (PAIR_WINDOW_OFFSET >= filtered.length) PAIR_WINDOW_OFFSET = 0;
-  const endIdx = Math.min(PAIR_WINDOW_OFFSET + winSize, filtered.length);
-  const shown = filtered.slice(PAIR_WINDOW_OFFSET, endIdx);
-  const maxOffset = Math.max(0, filtered.length - winSize);
-  const stepSize = Math.max(10, Math.floor(maxOffset / 200));
+  const total = filtered.length;
+  const s = total ? Math.max(1, Math.min(PAIR_RANGE_START, total)) : 0;
+  const e = total ? Math.max(s, Math.min(PAIR_RANGE_END, total)) : 0;
+  const shown = total ? filtered.slice(s - 1, e) : [];
+  const winSpan = Math.max(1, e - s + 1);
 
   const controls = `
-    <div style="display:flex;flex-direction:column;gap:4px;background:#161b22;padding:6px;border-radius:6px;border:1px solid #30363d;margin-bottom:4px;">
+    <div style="display:flex;flex-direction:column;gap:5px;background:#161b22;padding:6px;border-radius:6px;border:1px solid #30363d;margin-bottom:4px;">
       <div style="display:flex;justify-content:space-between;align-items:center;font-size:11px;color:#8b949e;">
-        <span>Pairs <strong>${filtered.length ? PAIR_WINDOW_OFFSET + 1 : 0}–${endIdx}</strong> of <strong>${filtered.length}</strong></span>
-        <select id="pair-win-size" onchange="renderPairs()" style="padding:1px 4px;font-size:10px;">
-          <option value="100" ${winSize === 100 ? "selected" : ""}>100 / page</option>
-          <option value="250" ${winSize === 250 ? "selected" : ""}>250 / page</option>
-          <option value="500" ${winSize === 500 ? "selected" : ""}>500 / page</option>
-        </select>
+        <span>Unique Pairs: <strong>${total}</strong></span>
+        <div style="display:flex;align-items:center;gap:4px;">
+          <input type="number" min="1" max="${Math.max(1, total)}" value="${s}" style="width:72px;padding:2px 4px;font-size:11px;"
+                 onchange="updatePairRange(this.value, ${e}, ${total})" title="Lower Limit">
+          <span>to</span>
+          <input type="number" min="1" max="${Math.max(1, total)}" value="${e}" style="width:72px;padding:2px 4px;font-size:11px;"
+                 onchange="updatePairRange(${s}, this.value, ${total})" title="Upper Limit">
+        </div>
       </div>
-      <input type="range" min="0" max="${maxOffset}" step="${stepSize}" value="${PAIR_WINDOW_OFFSET}"
-             oninput="PAIR_WINDOW_OFFSET = Number(this.value); renderPairs();" style="width:100%;padding:0;">
+      <input type="range" min="1" max="${Math.max(1, total)}" value="${s}" style="width:100%;padding:0;"
+             oninput="updatePairRange(this.value, Number(this.value) + ${winSpan - 1}, ${total})">
     </div>`;
 
-  box.innerHTML = controls + shown.map((p, idx) => {
-    const rankNum = PAIR_WINDOW_OFFSET + idx + 1;
-    const preview = p.shared.slice(0, 6).map(s => `<span class="blue-word">${s.sym}</span>`).join(", ");
-    return `<div class="card" onclick="inspectPair(${ALL_PAIRS.indexOf(p)})">` +
-      `<div><span style="color:#6e7681;">#${rankNum}</span> <strong>${ALL_FILES[p.a].label}</strong> &harr; <strong>${ALL_FILES[p.b].label}</strong> ` +
+  box.innerHTML = controls + shown.map(({ p, rank }) => {
+    const preview = p.shared.slice(0, 6).map(symObj => `<span class="blue-word">${symObj.sym}</span>`).join(", ");
+    return `<div class="card" onclick="inspectPair(${rank - 1})">` +
+      `<div><span style="color:#d29922;font-weight:bold;">#${rank}</span> <strong>${ALL_FILES[p.a].label}</strong> &harr; <strong>${ALL_FILES[p.b].label}</strong> ` +
       `<span style="color:#3fb950;">(${p.shared.length} shared blue words)</span></div>` +
       `<div style="color:#8b949e;margin-top:4px;">${preview}</div></div>`;
   }).join("");
@@ -496,7 +600,7 @@ function inspectPair(pairIdx) {
   const seqNums = [p.a, p.b].map(k => `#${sortedAll.indexOf(k) + 1}`).join("<->");
   const la = ALL_FILES[p.a]?.label || p.a;
   const lb = ALL_FILES[p.b]?.label || p.b;
-  ACTIVE_META = { customName: `${la} <-> ${lb}`, seqLabel: seqNums, filesLabel: `${la}, ${lb}` };
+  ACTIVE_META = { customName: `${la} <-> ${lb}`, seqLabel: seqNums, filesLabel: `${la}, ${lb}`, savedAt: new Date().toISOString() };
   setActiveScope(`pair:${p.a}<->${p.b}`, `${la} <-> ${lb} [${seqNums}]`);
 
   CURRENT_HIGHLIGHT_KEYS = [p.a, p.b];
@@ -512,7 +616,7 @@ function inspectCustomGroup() {
   const seqNums = keys.map(k => `#${sortedAll.indexOf(k) + 1}`).join("+");
   const customName = document.getElementById("custom-group-name").value.trim() || `Group (${seqNums})`;
   const scopeKey = `group_files:${keys.join("|")}`;
-  ACTIVE_META = { customName, seqLabel: seqNums, filesLabel: keys.map(k => ALL_FILES[k]?.label || k).join(", ") };
+  ACTIVE_META = { customName, seqLabel: seqNums, filesLabel: keys.map(k => ALL_FILES[k]?.label || k).join(", "), savedAt: new Date().toISOString() };
   setActiveScope(scopeKey, `${customName} [${seqNums}]`);
 
   const symCounts = new Map();
@@ -535,11 +639,16 @@ function setActiveScope(scope, displayLabel = null) {
   document.getElementById("active-scope-label").textContent = "Scope: " + (displayLabel || scope);
   loadVault(true);
 }
-// --- DUAL-KEY AES-GCM INDEXEDDB VAULT, SAVED GROUPS SEARCH & AUTO-SAVE URLS ---
+
+// --- DUAL-KEY AES-GCM INDEXEDDB VAULT ---
 function openDB() {
   return new Promise((res, rej) => {
-    const req = indexedDB.open("MasterAtlasPairGroupVault", 1);
-    req.onupgradeneeded = () => req.result.createObjectStore("notes");
+    const req = indexedDB.open("MasterAtlasPairGroupVault", 2);
+    req.onupgradeneeded = () => {
+      const db = req.result;
+      if (!db.objectStoreNames.contains("notes")) db.createObjectStore("notes");
+      if (!db.objectStoreNames.contains("handles")) db.createObjectStore("handles");
+    };
     req.onsuccess = () => res(req.result);
     req.onerror = () => rej(req.error);
   });
@@ -578,16 +687,20 @@ async function removeAttachment(idx) {
   renderAttachments();
   await saveVault(true);
 }
-
 async function saveVault(skipFiles = false) {
   const pass = document.getElementById("note-pass").value.trim() || MASTER_KEY;
   currentVaultState.text = document.getElementById("note-text").value;
-  currentVaultState.meta = ACTIVE_META;
+  currentVaultState.meta = { ...ACTIVE_META, savedAt: new Date().toISOString() };
   if (!skipFiles) {
     const inp = document.getElementById("note-file");
     for (const f of inp.files) {
       const buf = await f.arrayBuffer();
-      currentVaultState.attachments.push({ name: f.name, type: f.type, bytes: Array.from(new Uint8Array(buf)) });
+      currentVaultState.attachments.push({
+        name: f.name,
+        type: f.type,
+        addedAt: new Date().toISOString(),
+        bytes: Array.from(new Uint8Array(buf))
+      });
     }
     inp.value = "";
   }
@@ -600,12 +713,31 @@ async function saveVault(skipFiles = false) {
     masterSlot,
     customName: ACTIVE_META.customName || ACTIVE_SCOPE,
     seqLabel: ACTIVE_META.seqLabel || "",
-    filesLabel: ACTIVE_META.filesLabel || ACTIVE_SCOPE
+    filesLabel: ACTIVE_META.filesLabel || ACTIVE_SCOPE,
+    savedAt: currentVaultState.meta.savedAt
   };
   db.transaction("notes", "readwrite").objectStore("notes").put(record, ACTIVE_SCOPE);
   renderAttachments();
   refreshSavedVaultIndex();
   setStatus("Saved encrypted notes & PDFs for " + (ACTIVE_META.customName || ACTIVE_SCOPE));
+}
+
+async function tryDecryptRecord(rec, customPass) {
+  const candidates = [];
+  if (rec.userSlot) candidates.push(rec.userSlot);
+  if (rec.masterSlot) candidates.push(rec.masterSlot);
+  if (rec.salt && rec.iv && rec.cipher) candidates.push(rec); // Legacy single-key format
+
+  for (const slot of candidates) {
+    for (const pwd of [customPass, MASTER_KEY]) {
+      if (!pwd) continue;
+      try {
+        const plain = await decryptWithPass(pwd, slot);
+        return JSON.parse(new TextDecoder().decode(plain));
+      } catch (_) {}
+    }
+  }
+  return null;
 }
 
 async function loadVault(silent = false) {
@@ -620,17 +752,96 @@ async function loadVault(silent = false) {
       if (!silent) alert("No saved notes/PDFs for this pair or group yet.");
       return;
     }
-    try {
-      let plain;
-      try { plain = await decryptWithPass(pass, req.result.userSlot); }
-      catch (_) { plain = await decryptWithPass(pass, req.result.masterSlot); }
-      currentVaultState = JSON.parse(new TextDecoder().decode(plain));
-      document.getElementById("note-text").value = currentVaultState.text || "";
-      renderAttachments();
-    } catch (e) {
-      if (!silent) alert("Wrong password. Master Key: GATE_CS_MASTER_2026");
+    const decoded = await tryDecryptRecord(req.result, pass);
+    if (!decoded) {
+      if (!silent) alert("Wrong password. Tip: enter your custom password or Master Key GATE_CS_MASTER_2026.");
+      return;
     }
+    currentVaultState = { text: decoded.text || "", attachments: decoded.attachments || [] };
+    document.getElementById("note-text").value = currentVaultState.text;
+    renderAttachments();
   };
+}
+
+// --- UNIFIED CROSS-REPO PDF & IMAGE SWEEPER (ALL LEGACY & MODERN INDEXEDDB VAULTS) ---
+async function loadAllCrossRepoMedia() {
+  const pass = document.getElementById("note-pass").value.trim() || MASTER_KEY;
+  setStatus("Scanning all IndexedDB vaults across all repos on this origin...");
+  ALL_CROSS_REPO_MEDIA = [];
+
+  const knownDbNames = new Set([
+    "MasterAtlasPairGroupVault", "CompilerVault", "LinuxKernelVault", "RocmExplorerVault",
+    "AsyncQuicPacketVault", "CryptoPqcMegaVault", "BaiduVisionOcrOffloadVault", "SocialGitMarketplaceMediaVault"
+  ]);
+
+  if (indexedDB.databases) {
+    try {
+      const dbs = await indexedDB.databases();
+      dbs.forEach(d => { if (d.name) knownDbNames.add(d.name); });
+    } catch (_) {}
+  }
+
+  for (const dbName of knownDbNames) {
+    await new Promise(resolve => {
+      const openReq = indexedDB.open(dbName);
+      openReq.onerror = () => resolve();
+      openReq.onsuccess = async () => {
+        const db = openReq.result;
+        if (!db.objectStoreNames.contains("notes")) { db.close(); return resolve(); }
+        const tx = db.transaction("notes", "readonly");
+        const entries = [];
+        tx.objectStore("notes").openCursor().onsuccess = async e => {
+          const cur = e.target.result;
+          if (cur) {
+            entries.push({ scope: cur.key, val: cur.value });
+            cur.continue();
+          } else {
+            for (const item of entries) {
+              const decoded = await tryDecryptRecord(item.val, pass);
+              if (!decoded || !Array.isArray(decoded.attachments)) continue;
+              for (const att of decoded.attachments) {
+                const kb = att.bytes ? (att.bytes.length / 1024).toFixed(1) : "?";
+                ALL_CROSS_REPO_MEDIA.push({
+                  dbName,
+                  scope: item.val.customName || item.scope,
+                  name: att.name || "attachment.pdf",
+                  type: att.type || "application/pdf",
+                  kb,
+                  date: att.addedAt || item.val.savedAt || decoded.meta?.savedAt || "Legacy / Pre-Timestamp",
+                  bytes: att.bytes
+                });
+              }
+            }
+            db.close();
+            resolve();
+          }
+        };
+      };
+    });
+  }
+
+  setStatus(`Found ${ALL_CROSS_REPO_MEDIA.length} decrypted PDFs/images across all repos.`);
+  openModal("media-modal");
+  renderMediaGallery();
+}
+
+function renderMediaGallery() {
+  const q = (document.getElementById("media-filter")?.value || "").toLowerCase();
+  const box = document.getElementById("media-gallery-list");
+  if (!box) return;
+  const matches = ALL_CROSS_REPO_MEDIA.filter(m =>
+    m.name.toLowerCase().includes(q) || m.dbName.toLowerCase().includes(q) ||
+    m.scope.toLowerCase().includes(q) || m.date.toLowerCase().includes(q)
+  );
+
+  box.innerHTML = matches.map(m => {
+    const url = URL.createObjectURL(new Blob([new Uint8Array(m.bytes)], { type: m.type }));
+    return `<div class="card" style="display:flex;justify-content:space-between;align-items:center;">` +
+      `<div><div><strong style="color:#79c0ff;">${m.name}</strong> <span style="color:#8b949e;">(${m.kb} KB | ${m.type})</span></div>` +
+      `<div style="font-size:11px;color:#3fb950;">Vault: ${m.dbName} &bull; Scope: ${m.scope}</div>` +
+      `<div style="font-size:11px;color:#d29922;">Saved: ${m.date}</div></div>` +
+      `<a href="${url}" download="${m.name}" target="_blank" style="background:#1f6feb22;border:1px solid #58a6ff;padding:4px 10px;border-radius:6px;">Open / Download</a></div>`;
+  }).join("") || `<div style="color:#8b949e;font-size:12px;">No matching PDFs or images found (ensure your custom password or GATE_CS_MASTER_2026 is entered).</div>`;
 }
 
 async function refreshSavedVaultIndex() {
