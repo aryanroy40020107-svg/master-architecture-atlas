@@ -307,6 +307,16 @@ pairKey = first + "|||" + second</pre>
     </ul>
   </div>
 
+  <h2>8. Memory Efficiency Architecture: Why 21,344+ Files &amp; 500,000+ Pairs Take Only ~25 MB of RAM</h2>
+  <div class="card">
+    <p>Even when you load multiple giant mega-explorers totaling <strong>150–800+ MB of hosted HTML</strong> (21,344+ source files and 500,000+ bidirectional pairs), the RAM Meter in Room 1 stays around <strong>~25 MB</strong> because of four deliberate architectural optimizations:</p>
+    <ol>
+      <li><strong>Coordinate-Only Symbol Ingestion (<code>xref_index.js</code>):</strong> During crawling, <code>Master Architecture Atlas</code> never downloads full syntax-highlighted <code>.html</code> code pages. It fetches only each milestone's compact <code>xref_index.js</code> table, which stores integer line coordinates (<code>symbol &rarr; [[file, line_number]]</code>) and strips out 100% of raw code text, comments, whitespace, and HTML <code>&lt;span&gt;</code> markup.</li>
+      <li><strong>JavaScript Engine String Interning (V8 Pointer Sharing):</strong> When 500,000+ pair objects reference the same 21,344 file paths and symbol names, V8 (Chrome/Edge) stores each unique string in memory <strong>only once</strong> and uses lightweight 8-byte pointers everywhere else.</li>
+      <li><strong>On-Demand Lazy Code Page Fetching:</strong> Full source files (50 KB–500 KB each) remain on GitHub's CDN until you explicitly click a <code>file.cpp:#L142</code> link, opening only that single file in a browser tab.</li>
+      <li><strong>DOM Viewport Window Slicing (500–600 Card Cap):</strong> Rather than creating 500,000 HTML DOM nodes at once (which would consume gigabytes of layout memory), the Lower/Upper Limit inputs and range sliders render at most 500–600 lightweight cards at a time while keeping the full sorted index instant in RAM.</li>
+    </ol>
+  </div>
 
 
 </body>
