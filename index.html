@@ -1056,11 +1056,29 @@ window.addEventListener("DOMContentLoaded", () => {
         </select>
       </label>
       <button id="stats-play-btn" onclick="toggleStatsPlayback()" style="border-color:#3fb950;color:#3fb950;font-weight:bold;">▶ Play Sweep (Space / K)</button>
-      <div style="flex:1;min-width:240px;display:flex;align-items:center;gap:8px;">
-        <span style="font-size:12px;white-space:nowrap;">Horizon R<sub>win</sub>: <strong id="stats-win-label" style="color:#d29922;">100</strong></span>
-        <input type="range" id="stats-win-slider" min="10" max="500" value="100" style="flex:1;" oninput="onStatsSliderMove(this.value)">
+      <select id="stats-speed-select" title="Playback speed">
+        <option value="320">0.5× Slow</option>
+        <option value="160" selected>1× Normal</option>
+        <option value="65">2.5× Fast</option>
+      </select>
+      <button onclick="pinCurrentStatsSnapshot()" style="border-color:#d29922;color:#d29922;">📸 Pin Snapshot (<span id="stats-snap-count">0</span>)</button>
+      <button onclick="exportConsolidatedStatsPDF()" style="border-color:#a371f7;color:#a371f7;font-weight:bold;">📄 Consolidated PDF Report</button>
+      <div style="display:flex;align-items:center;gap:5px;font-size:12px;">
+        <span>Rank</span>
+        <input type="number" id="stats-start-input" min="1" value="1" style="width:68px;padding:3px 5px;" onchange="setStatsExactRange(this.value, document.getElementById('stats-end-input').value)" title="Start Rank">
+        <span>to</span>
+        <input type="number" id="stats-end-input" min="2" value="100" style="width:74px;padding:3px 5px;" onchange="setStatsExactRange(document.getElementById('stats-start-input').value, this.value)" title="End Rank">
+      </div>
+      <div style="display:flex;align-items:center;gap:4px;font-size:12px;">
+        <input type="text" id="stats-lock-file" placeholder="Lock filename (e.g. fair.c)..." style="width:175px;padding:3px 6px;" onkeydown="if(event.key==='Enter') lockStatsToFilename()">
+        <button onclick="lockStatsToFilename()" style="border-color:#58a6ff;color:#58a6ff;">🔒 Lock</button>
+      </div>
+      <div style="flex:1;min-width:190px;display:flex;align-items:center;gap:8px;">
+        <span style="font-size:12px;white-space:nowrap;"><strong id="stats-win-label" style="color:#d29922;">1..100</strong></span>
+        <input type="range" id="stats-win-slider" min="2" max="500" value="100" style="flex:1;" oninput="setStatsExactRange(document.getElementById('stats-start-input').value, this.value)">
       </div>
     </div>
+
 
     <!-- Active Trees Pills -->
     <div id="stats-tree-pills" style="display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;"></div>
@@ -1167,6 +1185,11 @@ function closeStatsLab() {
   document.getElementById("stats-lab-overlay").style.display = "none";
 }
 
+let STATS_RANGE_START = 1;
+let STATS_RANGE_END = 100;
+let STATS_SNAPSHOTS = [];
+let LAST_STATS_STATE = null;
+
 function toggleStatsPlayback() {
   const btn = document.getElementById("stats-play-btn");
   const slider = document.getElementById("stats-win-slider");
@@ -1176,17 +1199,54 @@ function toggleStatsPlayback() {
     btn.textContent = "▶ Play Sweep (Space / K)";
     return;
   }
+  const delay = Number(document.getElementById("stats-speed-select")?.value || 160);
   btn.textContent = "⏸ Pause Sweep (Space / K)";
   STATS_PLAY_TIMER = setInterval(() => {
     const maxV = Number(slider.max);
     const minV = Number(slider.min);
-    const step = Math.max(1, Math.round((maxV - minV) / 90));
-    let next = Number(slider.value) + step;
-    if (next > maxV) next = minV;
-    slider.value = next;
-    onStatsSliderMove(next);
-  }, 55);
+    const step = Math.max(1, Math.round((maxV - minV) / 80));
+    let next = STATS_RANGE_END + step;
+    if (next > maxV) next = Math.max(minV, STATS_RANGE_START + 5);
+    setStatsExactRange(STATS_RANGE_START, next, true);
+  }, delay);
 }
+
+function setStatsExactRange(startVal, endVal, isAutoSweep = false) {
+  const M = STATS_FILTERED_CACHE.length;
+  if (!M) return;
+  const s = Math.max(1, Math.min(M - 1, Number(startVal) || 1));
+  const e = Math.max(s + 1, Math.min(M, Number(endVal) || Math.min(100, M)));
+  STATS_RANGE_START = s;
+  STATS_RANGE_END = e;
+
+  const inS = document.getElementById("stats-start-input");
+  const inE = document.getElementById("stats-end-input");
+  const sl = document.getElementById("stats-win-slider");
+  if (inS) { inS.max = M; inS.value = s; }
+  if (inE) { inE.max = M; inE.value = e; }
+  if (sl) { sl.min = s + 1; sl.max = M; sl.value = e; }
+  onStatsSliderMove(e, isAutoSweep);
+}
+
+function lockStatsToFilename() {
+  const q = (document.getElementById("stats-lock-file")?.value || "").trim().toLowerCase();
+  if (!q || !STATS_FILTERED_CACHE.length) return;
+  let firstRank = -1, lastRank = -1;
+  STATS_FILTERED_CACHE.forEach((d, idx) => {
+    const lblA = ALL_FILES[d.p.a].label.toLowerCase();
+    const lblB = ALL_FILES[d.p.b].label.toLowerCase();
+    if (lblA.includes(q) || lblB.includes(q)) {
+      if (firstRank === -1) firstRank = idx + 1;
+      lastRank = idx + 1;
+    }
+  });
+  if (firstRank === -1) {
+    alert(`No pairs found matching "${q}" in the current scope.`);
+    return;
+  }
+  setStatsExactRange(firstRank, Math.max(firstRank + 1, lastRank), false);
+}
+
 function recomputeStatsLab() {
   const scope = document.getElementById("stats-scope-select").value;
   const treeFilter = document.getElementById("stats-tree-select").value;
@@ -1218,19 +1278,17 @@ function recomputeStatsLab() {
     STATS_FILTERED_CACHE.push({ p, origIdx: idx, k, jaccard, zScore });
   });
 
-  const slider = document.getElementById("stats-win-slider");
   const M = STATS_FILTERED_CACHE.length;
-  slider.max = Math.max(2, M);
-  slider.min = Math.min(5, Math.max(2, M));
-  if (Number(slider.value) > M || Number(slider.value) < Number(slider.min)) {
-    slider.value = Math.min(M, Math.max(Number(slider.min), Math.min(250, M)));
-  }
-  onStatsSliderMove(slider.value);
+  setStatsExactRange(1, Math.min(M, 150), false);
 }
-function onStatsSliderMove(val) {
+
+ function onStatsSliderMove(val, isAutoSweep = false) {
   const M = STATS_FILTERED_CACHE.length;
-  const Rwin = Math.min(M, Math.max(2, Number(val)));
-  document.getElementById("stats-win-label").textContent = `${Rwin.toLocaleString()} / ${M.toLocaleString()}`;
+  const s = Math.max(1, Math.min(M - 1, STATS_RANGE_START));
+  const e = Math.min(M, Math.max(s + 1, Number(val) || STATS_RANGE_END));
+  STATS_RANGE_START = s;
+  STATS_RANGE_END = e;
+  document.getElementById("stats-win-label").textContent = `#${s.toLocaleString()}..#${e.toLocaleString()} of ${M.toLocaleString()}`;
   if (!M) {
     document.getElementById("stats-metrics-grid").innerHTML = `<div class="card">No pairs match this filter.</div>`;
     return;
@@ -1244,12 +1302,12 @@ function onStatsSliderMove(val) {
   const rHalfPct = ((rHalf / M) * 100).toFixed(2);
   const lambda = (Math.LN2 / Math.max(1, rHalf)).toFixed(4);
 
-  // Log-Log Power-Law Regression ln S(r) = ln C - alpha * ln r over [1 .. Rwin]
   let sumX = 0, sumY = 0, sumXX = 0, sumXY = 0, sumYY = 0;
   let sumJ = 0, sumZ = 0, highConfCount = 0;
-  const winSlice = STATS_FILTERED_CACHE.slice(0, Rwin);
+  const winSlice = STATS_FILTERED_CACHE.slice(s - 1, e);
+  const Rwin = Math.max(1, winSlice.length);
   winSlice.forEach((d, idx) => {
-    const x = Math.log(idx + 1);
+    const x = Math.log(s + idx);
     const y = Math.log(Math.max(1, d.k));
     sumX += x; sumY += y; sumXX += x * x; sumXY += x * y; sumYY += y * y;
     sumJ += d.jaccard; sumZ += d.zScore;
@@ -1274,82 +1332,75 @@ function onStatsSliderMove(val) {
   `;
 
   renderStatsCanvases(winSlice, rHalf, rQtr, alpha, sMax);
-  renderStatsVerdict(alpha, rSq, Number(meanZ), Number(clustPct), rHalf, M);
+  renderStatsVerdict(alpha, rSq, Number(meanZ), Number(clustPct), rHalf, M, winSlice, s, e, isAutoSweep);
 }
-function renderStatsCanvases(winSlice, rHalf, rQtr, alpha, sMax) {
-  const c1 = document.getElementById("stats-decay-canvas");
-  const ctx1 = c1.getContext("2d");
-  const W1 = c1.width, H1 = c1.height, pad = 34;
-  ctx1.clearRect(0, 0, W1, H1);
-  ctx1.strokeStyle = "#30363d";
-  ctx1.strokeRect(pad, 10, W1 - pad - 12, H1 - pad - 10);
+function renderStatsVerdict(alpha, rSq, meanZ, clustPct, rHalf, M, winSlice, s, e, isAutoSweep) {
+  const topItem = winSlice[0];
+  const heroA = topItem ? ALL_FILES[topItem.p.a].label.split("/").pop() : "N/A";
+  const heroB = topItem ? ALL_FILES[topItem.p.b].label.split("/").pop() : "N/A";
+  const heroSyms = topItem ? topItem.p.shared.slice(0, 4).map(symObj => `<code>${symObj.sym}</code>`).join(", ") : "";
+  const halfRatio = (rHalf / Math.max(1, M)) * 100;
 
-  const n = winSlice.length;
-  // Observed S(r) curve
-  ctx1.beginPath();
-  ctx1.strokeStyle = "#3fb950";
-  ctx1.lineWidth = 2.2;
-  winSlice.forEach((d, idx) => {
-    const x = pad + (idx / Math.max(1, n - 1)) * (W1 - pad - 12);
-    const y = 10 + (1 - d.k / Math.max(1, sMax)) * (H1 - pad - 10);
-    idx === 0 ? ctx1.moveTo(x, y) : ctx1.lineTo(x, y);
-  });
-  ctx1.stroke();
+  const storyArch = (halfRatio <= 2.5 && alpha >= 0.6)
+    ? `<strong>Tight Core Nucleus:</strong> Half of peak coupling vanishes by <strong>#${rHalf}</strong> (${halfRatio.toFixed(1)}% of M, <code>&alpha;=${alpha.toFixed(2)}</code>). Deep coordination stays inside a small inner engine room.`
+    : (halfRatio >= 10 || alpha <= 0.35)
+    ? `<strong>Shared Nervous System:</strong> Coupling stays high out to <strong>#${rHalf}</strong> (${halfRatio.toFixed(1)}% of M, <code>&alpha;=${alpha.toFixed(2)}</code>). Core abstractions flow across hundreds of files.`
+    : `<strong>Layered Hierarchy:</strong> Coupling tapers steadily past <strong>#${rHalf}</strong> (${halfRatio.toFixed(1)}% of M, <code>&alpha;=${alpha.toFixed(2)}</code>) from core engine to helpers.`;
 
-  // Power-Law Fit C * r^(-alpha)
-  ctx1.beginPath();
-  ctx1.strokeStyle = "#58a6ff";
-  ctx1.setLineDash([4, 4]);
-  winSlice.forEach((_, idx) => {
-    const pred = sMax * Math.pow(idx + 1, -alpha);
-    const x = pad + (idx / Math.max(1, n - 1)) * (W1 - pad - 12);
-    const y = 10 + (1 - Math.min(sMax, pred) / Math.max(1, sMax)) * (H1 - pad - 10);
-    idx === 0 ? ctx1.moveTo(x, y) : ctx1.lineTo(x, y);
-  });
-  ctx1.stroke();
-  ctx1.setLineDash([]);
+  const storyTrust = meanZ >= 5.0
+    ? `<strong>Verified Signal (Z=${meanZ.toFixed(1)}):</strong> High enrichment and <strong>${clustPct}%</strong> tight clusters confirm genuine architectural coupling.`
+    : `<strong>Caution (Z=${meanZ.toFixed(1)}):</strong> Lower enrichment warns that large file lengths or boilerplate names may inflate counts—inspect high-Jaccard dots.`;
 
-  // Half-life & Quarter-life vertical markers
-  [[rHalf, "#d29922", "r1/2"], [rQtr, "#ff7b72", "r1/4"]].forEach(([rk, col, lbl]) => {
-    if (rk <= n) {
-      const mx = pad + ((rk - 1) / Math.max(1, n - 1)) * (W1 - pad - 12);
-      ctx1.strokeStyle = col;
-      ctx1.beginPath(); ctx1.moveTo(mx, 10); ctx1.lineTo(mx, H1 - pad); ctx1.stroke();
-      ctx1.fillStyle = col; ctx1.font = "11px monospace";
-      ctx1.fillText(`${lbl}=#${rk}`, Math.min(W1 - 75, mx + 4), 24);
-    }
-  });
+  const storyHtml = `<div style="display:flex;flex-direction:column;gap:5px;">` +
+    `<div>1. ${storyArch}</div>` +
+    `<div>2. <strong>Module Walls (R&sup2;=${rSq.toFixed(2)}):</strong> ${rSq >= 0.85 ? "Smooth power-law taper." : "Step-cliffs reveal sharp subsystem walls."}</div>` +
+    `<div>3. ${storyTrust}</div>` +
+    `<div>4. <strong>Lead Bridge in #${s}..#${e}:</strong> <code>${heroA}</code> &harr; <code>${heroB}</code> (${topItem ? topItem.k : 0} shared: ${heroSyms})</div></div>`;
 
-  // Right Canvas: Jaccard J (x) vs Confidence Z-score (y) Scatter Plot
-  const c2 = document.getElementById("stats-scatter-canvas");
-  const ctx2 = c2.getContext("2d");
-  const W2 = c2.width, H2 = c2.height;
-  ctx2.clearRect(0, 0, W2, H2);
-  ctx2.strokeStyle = "#30363d";
-  ctx2.strokeRect(pad, 10, W2 - pad - 12, H2 - pad - 10);
+  const mathHtml = `<div style="display:flex;flex-direction:column;gap:5px;font-family:monospace;font-size:12px;">` +
+    `<div><strong>Window:</strong> #${s} .. #${e} (${winSlice.length} pairs)</div>` +
+    `<div><strong>Decay Model:</strong> S(r) &prop; r<sup>-${alpha.toFixed(3)}</sup> | R&sup2; = ${rSq.toFixed(3)}</div>` +
+    `<div><strong>Half-Life:</strong> r<sub>1/2</sub> = #${rHalf} (${halfRatio.toFixed(2)}% of M)</div>` +
+    `<div><strong>Enrichment:</strong> Mean Z = ${meanZ.toFixed(2)} | Cluster Density = ${clustPct}%</div></div>`;
 
-  const maxJ = Math.max(0.25, ...winSlice.map(d => d.jaccard));
-  const maxZ = Math.max(6, ...winSlice.map(d => d.zScore));
-  STATS_SCATTER_POINTS = [];
-  winSlice.forEach(d => {
-    const px = pad + (d.jaccard / maxJ) * (W2 - pad - 12);
-    const py = 10 + (1 - Math.max(0, d.zScore) / maxZ) * (H2 - pad - 10);
-    STATS_SCATTER_POINTS.push({ px, py, origIdx: d.origIdx });
-    ctx2.fillStyle = d.zScore >= 5 ? "#3fb950" : (d.zScore >= 2.5 ? "#58a6ff" : "#d29922");
-    ctx2.beginPath(); ctx2.arc(px, py, 3.2, 0, Math.PI * 2); ctx2.fill();
-  });
-  ctx2.fillStyle = "#8b949e"; ctx2.font = "11px monospace";
-  ctx2.fillText(`Jaccard J -> ${maxJ.toFixed(2)}`, W2 - 125, H2 - 10);
-  ctx2.fillText(`Z=${maxZ.toFixed(1)}`, 4, 20);
-}
+  LAST_STATS_STATE = { range: `#${s}..#${e}`, s, e, alpha: alpha.toFixed(3), rSq: rSq.toFixed(3), meanZ: meanZ.toFixed(2), clustPct, rHalf, M, hero: `${heroA} <-> ${heroB}`, storyArch, storyTrust, winSlice };
+  if (isAutoSweep && STATS_SNAPSHOTS.length < 12 && !STATS_SNAPSHOTS.some(sn => Math.abs(sn.e - e) < Math.max(15, Math.round(M / 12)))) {
+    pinCurrentStatsSnapshot(true);
+  }
 
-function renderStatsVerdict(alpha, rSq, meanZ, clustPct, rHalf, M) {
-  const slopeTxt = alpha >= 0.65 ? "Steep decay (modular isolation)" : (alpha <= 0.35 ? "Gentle decay (dense shared vocabulary)" : "Balanced power-law hierarchy");
-  const fitTxt = rSq >= 0.85 ? `High power-law fit (R²=${rSq.toFixed(3)})` : `Moderate fit (R²=${rSq.toFixed(3)} — step-cliffs across distinct modules)`;
-  const confTxt = meanZ >= 5.0 ? "Statistically confirmed architectural coupling (Z ≥ 5.0)" : (meanZ >= 2.5 ? "Moderate enrichment (Z ≥ 2.5)" : "Caution: low Z-score — inspect Jaccard J to filter large-file boilerplate");
   document.getElementById("stats-verdict-box").innerHTML =
-    `<strong>Diagnostic Summary:</strong> ${slopeTxt} &bull; ${fitTxt} &bull; <strong>Half-Life #${rHalf}</strong> (${((rHalf / Math.max(1, M)) * 100).toFixed(1)}% of ${M} pairs) &bull; ` +
-    `Cluster Density <strong>${clustPct}%</strong> &bull; <em>${confTxt}</em>.`;
+    `<div style="display:grid;grid-template-columns:1.4fr 1fr;gap:14px;align-items:start;">` +
+    `<div><div style="color:#58a6ff;font-weight:bold;margin-bottom:4px;">📖 Architectural Story (Plain-English Translation)</div>${storyHtml}</div>` +
+    `<div style="border-left:1px solid #30363d;padding-left:12px;"><div style="color:#d29922;font-weight:bold;margin-bottom:4px;">📐 Exact Mathematical Readout</div>${mathHtml}</div></div>`;
+}
+
+function pinCurrentStatsSnapshot(silent = false) {
+  if (!LAST_STATS_STATE) return;
+  STATS_SNAPSHOTS.push({ ...LAST_STATS_STATE, capturedAt: new Date().toLocaleTimeString() });
+  const badge = document.getElementById("stats-snap-count");
+  if (badge) badge.textContent = STATS_SNAPSHOTS.length;
+  if (!silent) alert(`Pinned Horizon Snapshot #${STATS_SNAPSHOTS.length} (${LAST_STATS_STATE.range})!`);
+}
+
+function exportConsolidatedStatsPDF() {
+  if (!LAST_STATS_STATE) return;
+  const snaps = STATS_SNAPSHOTS.length ? STATS_SNAPSHOTS : [LAST_STATS_STATE];
+  const avgAlpha = (snaps.reduce((acc, x) => acc + Number(x.alpha), 0) / snaps.length).toFixed(3);
+  const avgZ = (snaps.reduce((acc, x) => acc + Number(x.meanZ), 0) / snaps.length).toFixed(2);
+  const finalVerdict = Number(avgZ) >= 5.0
+    ? `Across ${snaps.length} captured horizon(s) (mean slope α=${avgAlpha}, mean Z=${avgZ}), the loaded architecture exhibits statistically verified structural coupling rather than random file-size overlap.`
+    : `Across ${snaps.length} captured horizon(s) (mean slope α=${avgAlpha}, mean Z=${avgZ}), core pairs show meaningful overlap while outer ranks contain generic boilerplate—focus on pairs with Z ≥ 3.0.`;
+
+  const snapRows = snaps.map((sn, i) => `<tr><td>${i + 1}</td><td>${sn.range}</td><td>α=${sn.alpha} (R²=${sn.rSq})</td><td>Z=${sn.meanZ}</td><td>${sn.clustPct}%</td><td>${sn.hero}</td></tr>`).join("");
+  const pairRows = LAST_STATS_STATE.winSlice.slice(0, 60).map((d, i) => `<tr><td>#${LAST_STATS_STATE.s + i}</td><td>${ALL_FILES[d.p.a].label} ↔ ${ALL_FILES[d.p.b].label}</td><td>${d.k}</td><td>${d.jaccard.toFixed(3)}</td><td>${d.zScore.toFixed(2)}</td><td>${d.p.shared.slice(0, 5).map(x => x.sym).join(", ")}</td></tr>`).join("");
+
+  const w = window.open("", "_blank");
+  w.document.write(`<html><head><title>Master Architecture Atlas — Consolidated Statistical Report</title><style>body{font-family:sans-serif;padding:24px;color:#111}table{width:100%;border-collapse:collapse;margin:12px 0;font-size:12px}th,td{border:1px solid #ccc;padding:6px;text-align:left}th{background:#f3f4f6}</style></head><body>` +
+    `<h1>Master Architecture Atlas — Consolidated Coupling &amp; Decay Report</h1><p><strong>Consolidated Final Verdict:</strong> ${finalVerdict}</p>` +
+    `<h2>1. Captured Horizon Instances (${snaps.length})</h2><table><thead><tr><th>#</th><th>Rank Range</th><th>Decay Slope &amp; Fit</th><th>Mean Z</th><th>Cluster %</th><th>Lead Protagonist Pair</th></tr></thead><tbody>${snapRows}</tbody></table>` +
+    `<h2>2. Active Window File-Pair Breakdown (${LAST_STATS_STATE.range}, Top 60)</h2><table><thead><tr><th>Rank</th><th>File Pair</th><th>Shared</th><th>Jaccard J</th><th>Z-Score</th><th>Top Shared Symbols</th></tr></thead><tbody>${pairRows}</tbody></table>` +
+    `<script>window.print();<\/script></body></html>`);
+  w.document.close();
 }
 
 document.getElementById("stats-scatter-canvas").addEventListener("click", e => {
