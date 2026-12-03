@@ -172,26 +172,54 @@ async function crawlIndexUrls() {
   for (const idxUrl of urls) {
     try {
       const res = await fetch(idxUrl);
+      if (!res.ok) { setStatus(`HTTP ${res.status} on ${idxUrl}`); continue; }
       const htmlText = await res.text();
       const baseRoot = idxUrl.replace(/index\.html.*$/, "");
-      const repoName = baseRoot.split("/").filter(Boolean).pop() || "repo";
-      const tagMatches = [...htmlText.matchAll(/href="([^"\/]+)\/index\.html"/g)].map(m => m[1]);
-      const tags = [...new Set(tagMatches)];
+      const parts = baseRoot.split("/").filter(Boolean);
+      const repoName = parts.length >= 3 && idxUrl.match(/\/[^/]+\/index\.html/) ? parts[parts.length - 2] : (parts[parts.length - 1] || "repo");
 
-      for (const tag of tags) {
-        setStatus(`Fetching ${repoName}/${tag}/xref_index.js...`);
-        const jsRes = await fetch(`${baseRoot}${tag}/xref_index.js`);
-        if (!jsRes.ok) continue;
-        const jsText = await jsRes.text();
-        const jsonStr = jsText.replace(/^window\.XREF_INDEX\s*=\s*/, "").replace(/;\s*$/, "");
-        ingestXrefObject(repoName, `${repoName}/${tag}`, `${baseRoot}${tag}/`, JSON.parse(jsonStr));
+      // Check if user pasted a milestone sub-index (has ../index.html) or a root index
+      const isSubIndex = htmlText.includes('href="../index.html"');
+      const targets = isSubIndex
+        ? [{ tag: parts[parts.length - 1], tagBase: baseRoot, subHtml: htmlText }]
+        : [...new Set([...htmlText.matchAll(/href="([^"/]+)\/index\.html"/g)].map(m => m[1]))]
+            .map(tag => ({ tag, tagBase: `${baseRoot}${tag}/`, subHtml: null }));
+
+      for (const t of targets) {
+        setStatus(`Loading ${repoName}/${t.tag}...`);
+        const jsRes = await fetch(`${t.tagBase}xref_index.js`);
+        if (jsRes.ok) {
+          const jsText = await jsRes.text();
+          const jsonStr = jsText.replace(/^window\.XREF_INDEX\s*=\s*/, "").replace(/;\s*$/, "");
+          ingestXrefObject(repoName, `${repoName}/${t.tag}`, t.tagBase, JSON.parse(jsonStr));
+        } else {
+          // Fallback: crawl .html files listed in the milestone index directly
+          const subTxt = t.subHtml || await (await fetch(`${t.tagBase}index.html`)).text();
+          const fileLinks = [...new Set([...subTxt.matchAll(/href="([^"]+\.html)"/g)].map(m => m[1]))]
+            .filter(f => !f.endsWith("index.html")).slice(0, 120);
+          for (const relHtml of fileLinks) {
+            const fRes = await fetch(`${t.tagBase}${relHtml}`);
+            if (!fRes.ok) continue;
+            const pageTxt = await fRes.text();
+            const cleanPath = relHtml.replace(/\.html$/, "");
+            const key = `${repoName}/${t.tag} :: ${cleanPath}`;
+            const fe = ensureFileEntry(repoName, key, `${repoName}/${t.tag}/${cleanPath}`, `${t.tagBase}${relHtml}`);
+            for (const m of pageTxt.matchAll(/id="L(\d+)"[\s\S]*?<span class="(?:sym|ipc)"[^>]*>([a-zA-Z_]\w{2,})<\/span>/g)) {
+              const line = Number(m[1]), sym = m[2];
+              if (!fe.refs.has(sym)) fe.refs.set(sym, []);
+              fe.refs.get(sym).push(line);
+            }
+          }
+        }
       }
     } catch (e) {
       console.error("Failed crawling", idxUrl, e);
+      setStatus(`Error on ${idxUrl}: ${e.message}`);
     }
   }
   buildBidirectionalGraph();
 }
+
 
 async function loadLocalFolder() {
   if (!window.showDirectoryPicker) {
