@@ -875,11 +875,29 @@ function renderSavedVaultList() {
     item.filesLabel.toLowerCase().includes(q)
   ).slice(0, 80);
 
-  box.innerHTML = matches.map(item =>
-    `<div class="card" style="padding:5px 8px;font-size:11px;" onclick="openSavedVaultScope('${item.scope.replace(/'/g, "\\'")}')">` +
-    `<div><strong style="color:#58a6ff;">${item.customName}</strong> <span style="color:#d29922;">${item.seqLabel}</span></div>` +
-    `<div style="color:#8b949e;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${item.filesLabel}</div></div>`
-  ).join("") || `<div style="color:#8b949e;font-size:11px;">No saved vault groups yet.</div>`;
+  box.innerHTML = matches.map(item => {
+    const safeScope = item.scope.replace(/'/g, "\\'");
+    return `<div class="card" style="padding:5px 8px;font-size:11px;display:flex;justify-content:space-between;align-items:center;gap:6px;">` +
+      `<div style="flex:1;overflow:hidden;" onclick="openSavedVaultScope('${safeScope}')">` +
+      `<div><strong style="color:#58a6ff;">${item.customName}</strong> <span style="color:#d29922;">${item.seqLabel}</span></div>` +
+      `<div style="color:#8b949e;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${item.filesLabel}</div></div>` +
+      `<button class="btn-danger" style="padding:2px 6px;font-size:10px;" title="Delete saved group & its PDFs from IndexedDB" onclick="deleteSavedVaultScope('${safeScope}')">✕</button></div>`;
+  }).join("") || `<div style="color:#8b949e;font-size:11px;">No saved vault groups yet.</div>`;
+}
+
+async function deleteSavedVaultScope(scope) {
+  if (!confirm("Permanently delete this saved group/pair and its attached PDFs from IndexedDB?")) return;
+  const db = await openDB();
+  db.transaction("notes", "readwrite").objectStore("notes").delete(scope);
+  if (ACTIVE_SCOPE === scope) {
+    ACTIVE_SCOPE = "global:atlas";
+    currentVaultState = { text: "", attachments: [] };
+    document.getElementById("active-scope-label").textContent = "Scope: global:atlas";
+    document.getElementById("note-text").value = "";
+    renderAttachments();
+  }
+  refreshSavedVaultIndex();
+  setStatus("Deleted saved scope from IndexedDB.");
 }
 
 function openSavedVaultScope(scope) {
