@@ -317,6 +317,22 @@ pairKey = first + "|||" + second</pre>
       <li><strong>DOM Viewport Window Slicing (500–600 Card Cap):</strong> Rather than creating 500,000 HTML DOM nodes at once (which would consume gigabytes of layout memory), the Lower/Upper Limit inputs and range sliders render at most 500–600 lightweight cards at a time while keeping the full sorted index instant in RAM.</li>
     </ol>
   </div>
+  <h2>9. Statistical Coupling &amp; Decay Lab: Mathematical Reference &amp; Guardrails</h2>
+  <div class="card">
+    <p>The <strong>Coupling Stats &amp; Decay Lab</strong> treats the descending shared-symbol curve <code>S(r)</code> across ranked file pairs <code>r = 1 .. M</code> as a physical decay process while guarding against large-file coincidence:</p>
+    <ul>
+      <li><strong>Global Graph Density (<code>&rho;<sub>graph</sub></code>):</strong> Given <code>N</code> total files and <code>M</code> realized pairs out of <code>N(N&minus;1)/2</code> possible pairs, <code>&rho;<sub>graph</sub> = 2M / [N(N&minus;1)] &times; 100%</code> measures how interconnected the loaded codebase forest is overall.</li>
+      <li><strong>Coupling Half-Life (<code>r<sub>1/2</sub></code>) &amp; Quarter-Life (<code>r<sub>1/4</sub></code>):</strong> Analogous to nuclear decay, <code>r<sub>1/2</sub></code> is the exact pair rank where shared symbols drop to <code>&le; 50%</code> of peak <code>S(1)</code> (and <code>r<sub>1/4</sub></code> where it drops to <code>&le; 25%</code>). Small <code>r<sub>1/2</sub></code> indicates tightly concentrated core modules; large <code>r<sub>1/2</sub></code> indicates broad shared abstractions.</li>
+      <li><strong>Log-Log Power-Law Decay Slope (<code>&alpha;</code>) &amp; Fit (<code>R&sup2;</code>):</strong> Fits <code>ln S(r) = ln C &minus; &alpha; ln r</code> across the active slider window <code>[1 .. R<sub>win</sub>]</code>. Steep slope (<code>&alpha; &ge; 0.65</code>) signals modular encapsulation; gentle slope (<code>&alpha; &le; 0.35</code>) signals dense shared vocabulary. <code>R&sup2; &ge; 0.85</code> confirms smooth power-law scaling vs. sharp module cliffs.</li>
+    </ul>
+  </div>
+  <div class="card">
+    <ul>
+      <li><strong>Jaccard Similarity (<code>J</code>) &amp; Hypergeometric Confidence (<code>Z</code>-score):</strong> Raw common-word counts can be inflated by huge 5,000-line files. To prevent false positives, we normalize by union size <code>J(A,B) = |W<sub>A</sub> &cap; W<sub>B</sub>| / |W<sub>A</sub> &cup; W<sub>B</sub>|</code> and compute the statistical enrichment <code>Z = (|W<sub>A</sub> &cap; W<sub>B</sub>| &minus; &mu;<sub>rand</sub>) / &sigma;<sub>rand</sub></code> where <code>&mu;<sub>rand</sub> = |W<sub>A</sub>|&middot;|W<sub>B</sub>| / V</code>. Pairs with <code>Z &ge; 5.0</code> (&gt;99.9999% confidence) are confirmed architectural couplings; <code>Z &lt; 2.5</code> warns of size-biased boilerplate noise.</li>
+      <li><strong>Clustering &amp; Scatter Density (<code>D<sub>clust</sub></code>):</strong> Measures the percentage of pairs in the slider window with both <code>Z &ge; 3.0</code> and <code>J &ge; 0.15</code>, distinguishing cohesive subsystems from scattered coincidental overlaps.</li>
+      <li><strong>Math-Calibrated Perceptual Spectrum Tint:</strong> When toggled ON in Room 1, maps normalized coupling strength <code>u(r) = [(S(r) &minus; S<sub>min</sub>) / (S<sub>max</sub> &minus; S<sub>min</sub>)]<sup>&gamma;</sup></code> (with exponent <code>&gamma;</code> derived from half-life <code>r<sub>1/2</sub></code>) from vivid emerald/cyan-gold for top core pairs down to muted slate for weak tail pairs.</li>
+    </ul>
+  </div>
 
 
 </body>
