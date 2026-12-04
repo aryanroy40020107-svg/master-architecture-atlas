@@ -1592,9 +1592,22 @@ function exportConsolidatedStatsPDF() {
     `<div class="no-print" style="margin-bottom:14px;"><button onclick="window.print()" style="padding:8px 14px;font-weight:bold;cursor:pointer;">🖨️ Print / Save as PDF</button></div><style>@media print{.no-print{display:none}}</style>` +
     `<script>window.onload=function(){setTimeout(function(){window.print();}, 250);};<\/script></body></html>`;
 
-  const url = URL.createObjectURL(new Blob([reportHtml], { type: "text/html;charset=utf-8" }));
-  const w = window.open(url, "_blank");
-  if (!w) { const a = document.createElement("a"); a.href = url; a.download = "Master-Architecture-Atlas-Report.html"; a.click(); }
+  let printModal = document.getElementById("stats-print-modal");
+  if (!printModal) {
+    printModal = document.createElement("div");
+    printModal.id = "stats-print-modal";
+    document.body.appendChild(printModal);
+  }
+  printModal.innerHTML =
+    `<style>@media print{body>*:not(#stats-print-modal){display:none!important}#stats-print-modal{position:static!important;background:#fff!important;color:#111!important}.no-print{display:none!important}}</style>` +
+    `<div style="position:fixed;inset:0;z-index:9999;background:#fff;color:#111;overflow-y:auto;padding:28px;font-family:sans-serif;">` +
+    `<div class="no-print" style="display:flex;gap:10px;margin-bottom:16px;padding-bottom:10px;border-bottom:1px solid #ccc;">` +
+    `<button onclick="window.print()" style="background:#1f6feb;color:#fff;border:none;padding:8px 16px;border-radius:6px;font-weight:bold;cursor:pointer;">🖨️ Save / Print Real PDF</button>` +
+    `<button onclick="document.getElementById('stats-print-modal').remove()" style="padding:8px 14px;border-radius:6px;cursor:pointer;">✕ Close Report</button></div>` +
+    `<h1>Master Architecture Atlas — Consolidated Coupling &amp; Decay Report</h1><p><strong>Consolidated Final Verdict:</strong> ${finalVerdict}</p>` +
+    `<h2>1. Captured Horizon Instances (${snaps.length})</h2><table style="width:100%;border-collapse:collapse;font-size:12px;"><thead><tr><th style="border:1px solid #ccc;padding:6px;">#</th><th style="border:1px solid #ccc;padding:6px;">Rank Range</th><th style="border:1px solid #ccc;padding:6px;">Decay Slope &amp; Fit</th><th style="border:1px solid #ccc;padding:6px;">Mean Z</th><th style="border:1px solid #ccc;padding:6px;">Cluster %</th><th style="border:1px solid #ccc;padding:6px;">Lead Protagonist Pair</th></tr></thead><tbody>${snapRows}</tbody></table>` +
+    `<h2>2. Active Window File-Pair Breakdown (${LAST_STATS_STATE.range}, Top 80)</h2><table style="width:100%;border-collapse:collapse;font-size:12px;"><thead><tr><th style="border:1px solid #ccc;padding:6px;">Rank</th><th style="border:1px solid #ccc;padding:6px;">File Pair</th><th style="border:1px solid #ccc;padding:6px;">Shared</th><th style="border:1px solid #ccc;padding:6px;">Jaccard J</th><th style="border:1px solid #ccc;padding:6px;">Z-Score</th><th style="border:1px solid #ccc;padding:6px;">High-IDF Symbols</th></tr></thead><tbody>${pairRows}</tbody></table></div>`;
+  setTimeout(() => window.print(), 200);
 }
 
 
