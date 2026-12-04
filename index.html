@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en">
-<head>    
+<head>     
 <meta charset="utf-8">
 <title>Master Architecture Atlas — Bidirectional Cross-Repo Symbol &amp; Multi-PDF Mapper</title>
 <style>
@@ -1070,9 +1070,11 @@ window.addEventListener("DOMContentLoaded", () => {
         <input type="number" id="stats-end-input" min="2" value="100" style="width:74px;padding:3px 5px;" onchange="setStatsExactRange(document.getElementById('stats-start-input').value, this.value)" title="End Rank">
       </div>
       <div style="display:flex;align-items:center;gap:4px;font-size:12px;">
-        <input type="text" id="stats-lock-file" placeholder="Lock filename (e.g. fair.c)..." style="width:175px;padding:3px 6px;" onkeydown="if(event.key==='Enter') lockStatsToFilename()">
-        <button onclick="lockStatsToFilename()" style="border-color:#58a6ff;color:#58a6ff;">🔒 Lock</button>
+        <input type="text" id="stats-lock-file" placeholder="Lock filename (e.g. fair.c)..." style="width:170px;padding:3px 6px;" onkeydown="if(event.key==='Enter') toggleStatsLock()">
+        <button id="stats-lock-btn" onclick="toggleStatsLock()" style="border-color:#58a6ff;color:#58a6ff;">🔒 Lock</button>
+        <button onclick="resetStatsLab()" style="border-color:#ff7b72;color:#ff7b72;" title="Clear all snapshots & unlock">🔄 Reset Lab</button>
       </div>
+
       <div style="flex:1;min-width:190px;display:flex;align-items:center;gap:8px;">
         <span style="font-size:12px;white-space:nowrap;"><strong id="stats-win-label" style="color:#d29922;">1..100</strong></span>
         <input type="range" id="stats-win-slider" min="2" max="500" value="100" style="flex:1;" oninput="setStatsExactRange(document.getElementById('stats-start-input').value, this.value)">
@@ -1082,6 +1084,8 @@ window.addEventListener("DOMContentLoaded", () => {
 
     <!-- Active Trees Pills -->
     <div id="stats-tree-pills" style="display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;"></div>
+    <div id="stats-snap-pills" style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;"></div>
+
 
     <!-- Metric Cards -->
     <div id="stats-metrics-grid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(195px,1fr));gap:10px;margin-top:12px;"></div>
@@ -1228,23 +1232,69 @@ function setStatsExactRange(startVal, endVal, isAutoSweep = false) {
   onStatsSliderMove(e, isAutoSweep);
 }
 
-function lockStatsToFilename() {
+let STATS_IS_LOCKED = false;
+
+function updateLockBtnUI() {
+  const btn = document.getElementById("stats-lock-btn");
+  if (!btn) return;
+  btn.textContent = STATS_IS_LOCKED ? "🔓 Unlock" : "🔒 Lock";
+  btn.style.borderColor = STATS_IS_LOCKED ? "#d29922" : "#58a6ff";
+  btn.style.color = STATS_IS_LOCKED ? "#d29922" : "#58a6ff";
+}
+
+function toggleStatsLock() {
+  if (STATS_IS_LOCKED) {
+    if (!confirm("Stop lock on current file/range and return to unlocked exploration?")) return;
+    STATS_IS_LOCKED = false;
+    updateLockBtnUI();
+    return;
+  }
   const q = (document.getElementById("stats-lock-file")?.value || "").trim().toLowerCase();
-  if (!q || !STATS_FILTERED_CACHE.length) return;
+  if (!q) {
+    STATS_IS_LOCKED = true;
+    updateLockBtnUI();
+    return alert(`Locked current rank window #${STATS_RANGE_START}..#${STATS_RANGE_END}! Click "🔓 Unlock" anytime to release.`);
+  }
   let firstRank = -1, lastRank = -1;
   STATS_FILTERED_CACHE.forEach((d, idx) => {
-    const lblA = ALL_FILES[d.p.a].label.toLowerCase();
-    const lblB = ALL_FILES[d.p.b].label.toLowerCase();
+    const lblA = ((ALL_FILES[d.p.a]?.label || "") + " " + d.p.a).toLowerCase();
+    const lblB = ((ALL_FILES[d.p.b]?.label || "") + " " + d.p.b).toLowerCase();
     if (lblA.includes(q) || lblB.includes(q)) {
       if (firstRank === -1) firstRank = idx + 1;
       lastRank = idx + 1;
     }
   });
-  if (firstRank === -1) {
-    alert(`No pairs found matching "${q}" in the current scope.`);
-    return;
-  }
+  if (firstRank === -1) return alert(`No pairs found matching "${q}" in current scope.`);
+  STATS_IS_LOCKED = true;
+  updateLockBtnUI();
   setStatsExactRange(firstRank, Math.max(firstRank + 1, lastRank), false);
+}
+
+function renderSnapshotChips() {
+  const box = document.getElementById("stats-snap-pills");
+  const badge = document.getElementById("stats-snap-count");
+  if (badge) badge.textContent = STATS_SNAPSHOTS.length;
+  if (!box) return;
+  box.innerHTML = STATS_SNAPSHOTS.map((sn, idx) =>
+    `<span style="display:inline-flex;align-items:center;gap:6px;background:#21262d;border:1px solid #d29922;color:#f0f6fc;padding:2px 8px;border-radius:12px;font-size:11px;">` +
+    `#${idx + 1}: <strong>${sn.range}</strong> (Z=${sn.meanZ}) <button onclick="removeStatsSnapshot(${idx})" style="padding:0 4px;border:none;color:#ff7b72;font-weight:bold;">✕</button></span>`
+  ).join("");
+}
+
+function removeStatsSnapshot(idx) {
+  STATS_SNAPSHOTS.splice(idx, 1);
+  renderSnapshotChips();
+}
+
+function resetStatsLab() {
+  if (STATS_PLAY_TIMER) toggleStatsPlayback();
+  STATS_SNAPSHOTS = [];
+  STATS_IS_LOCKED = false;
+  const inp = document.getElementById("stats-lock-file");
+  if (inp) inp.value = "";
+  updateLockBtnUI();
+  renderSnapshotChips();
+  setStatsExactRange(1, Math.min(STATS_FILTERED_CACHE.length, 250), false);
 }
 
 function recomputeStatsLab() {
@@ -1440,9 +1490,25 @@ function renderStatsVerdict(alpha, rSq, meanZ, clustPct, rHalf, M, winSlice, s, 
     `<div style="border-left:1px solid #30363d;padding-left:12px;"><div style="color:#d29922;font-weight:bold;margin-bottom:4px;">📐 Exact Mathematical Readout</div>${mathHtml}</div></div>`;
 }
 
+function classifyPairType(lblA, lblB) {
+  const baseA = lblA.split("/").pop().replace(/\.(c|cc|cpp|h|hpp|py|java|go|rs)$/i, "");
+  const baseB = lblB.split("/").pop().replace(/\.(c|cc|cpp|h|hpp|py|java|go|rs)$/i, "");
+  const relA = lblA.split("/").slice(2).join("/");
+  const relB = lblB.split("/").slice(2).join("/");
+  if (relA === relB) return "Version Clone";
+  if (baseA === baseB) return "Header/Impl Pair";
+  return "Cross-Module Link";
+}
+
 function pinCurrentStatsSnapshot(silent = false) {
   if (!LAST_STATS_STATE) return;
+  if (STATS_SNAPSHOTS.some(sn => sn.s === LAST_STATS_STATE.s && sn.e === LAST_STATS_STATE.e)) {
+    if (!silent) alert(`Horizon ${LAST_STATS_STATE.range} is already pinned!`);
+    return;
+  }
   STATS_SNAPSHOTS.push({ ...LAST_STATS_STATE, capturedAt: new Date().toLocaleTimeString() });
+
+  renderSnapshotChips();
   const badge = document.getElementById("stats-snap-count");
   if (badge) badge.textContent = STATS_SNAPSHOTS.length;
   if (!silent) alert(`Pinned Horizon Snapshot #${STATS_SNAPSHOTS.length} (${LAST_STATS_STATE.range})!`);
@@ -1458,7 +1524,11 @@ function exportConsolidatedStatsPDF() {
     : `Across ${snaps.length} captured horizon(s) (mean slope α=${avgAlpha}, mean Z=${avgZ}), core pairs show meaningful overlap while outer ranks contain generic boilerplate—focus on pairs with Z ≥ 3.0.`;
 
   const snapRows = snaps.map((sn, i) => `<tr><td>${i + 1}</td><td>${sn.range}</td><td>α=${sn.alpha} (R²=${sn.rSq})</td><td>Z=${sn.meanZ}</td><td>${sn.clustPct}%</td><td>${sn.hero}</td></tr>`).join("");
-  const pairRows = LAST_STATS_STATE.winSlice.slice(0, 60).map((d, i) => `<tr><td>#${LAST_STATS_STATE.s + i}</td><td>${ALL_FILES[d.p.a].label} ↔ ${ALL_FILES[d.p.b].label}</td><td>${d.k}</td><td>${d.jaccard.toFixed(3)}</td><td>${d.zScore.toFixed(2)}</td><td>${d.p.shared.slice(0, 5).map(x => x.sym).join(", ")}</td></tr>`).join("");
+  const pairRows = LAST_STATS_STATE.winSlice.slice(0, 80).map((d, i) => {
+    const pType = classifyPairType(ALL_FILES[d.p.a].label, ALL_FILES[d.p.b].label);
+    return `<tr><td>#${LAST_STATS_STATE.s + i}</td><td><strong>[${pType}]</strong> ${ALL_FILES[d.p.a].label} &harr; ${ALL_FILES[d.p.b].label}</td><td>${d.k}</td><td>${d.jaccard.toFixed(3)}</td><td>${d.zScore.toFixed(2)}</td><td>${d.p.shared.slice(0, 5).map(x => x.sym).join(", ")}</td></tr>`;
+  }).join("");
+
 
   const reportHtml = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Master Architecture Atlas — Consolidated Statistical Report</title><style>body{font-family:sans-serif;padding:24px;color:#111}table{width:100%;border-collapse:collapse;margin:12px 0;font-size:12px}th,td{border:1px solid #ccc;padding:6px;text-align:left}th{background:#f3f4f6}</style></head><body>` +
     `<h1>Master Architecture Atlas — Consolidated Coupling &amp; Decay Report</h1><p><strong>Consolidated Final Verdict:</strong> ${finalVerdict}</p>` +
