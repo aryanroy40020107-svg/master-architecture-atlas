@@ -40,6 +40,8 @@
     Auto-Save &amp; Reload URLs
   </label>
   <button class="btn-accent" onclick="openStatsLab()" style="border-color:#3fb950;color:#3fb950;">📊 Coupling Stats &amp; Decay Lab</button>
+  <button id="ai-bundle-btn" onclick="copyAiContextBundle()" style="border-color:#d29922;color:#d29922;font-weight:bold;" title="Packs active pair code + IDF symbols + Z-score stats into a token-budgeted text prompt for free/no-login AI chats">📋 Copy AI Prompt Bundle</button>
+
   <button id="spectrum-toggle-btn" onclick="toggleSpectrumTint()" title="Gradual math-calibrated color spectrum on pair cards">🎨 Spectrum Tint: OFF</button>
   <a href="guide.html" target="_blank" style="background:#1f6feb22;border:1px solid #58a6ff;color:#58a6ff;padding:5px 9px;border-radius:6px;font-size:12px;font-weight:bold;text-decoration:none;">Guide</a>
 
@@ -1731,6 +1733,64 @@ function showDotPreviewCard(item, rankNum) {
     }
   });
 });
+async function copyAiContextBundle() {
+  if (!ALL_PAIRS || !ALL_PAIRS.length) {
+    return alert("Crawl at least one index URL or upload a local folder first!");
+  }
+  const btn = document.getElementById("ai-bundle-btn");
+  const origTxt = btn.textContent;
+  btn.textContent = "⏳ Packing AI Bundle...";
+
+  try {
+    // Picks active pair from: (1) Room 2 CURRENT_PAIR_IDX, (2) Stats Lab preview dot, or (3) #1 top pair
+    const pairIdx = (typeof CURRENT_PAIR_IDX === "number" && ALL_PAIRS[CURRENT_PAIR_IDX])
+      ? CURRENT_PAIR_IDX
+      : (LAST_PREVIEW_ITEM && ALL_PAIRS[LAST_PREVIEW_ITEM.item.origIdx] ? LAST_PREVIEW_ITEM.item.origIdx : 0);
+    const p = ALL_PAIRS[pairIdx];
+    const fA = ALL_FILES[p.a], fB = ALL_FILES[p.b];
+    const topSyms = typeof getWeightedSyms === "function" ? getWeightedSyms(p.shared, 15) : p.shared.slice(0, 15);
+    const sharedList = topSyms.map(s => `${s.sym} (L${s.lineA || "?"}/L${s.lineB || "?"})`).join(", ");
+
+    async function extractCleanSlice(fileObj, lineHints) {
+      if (!fileObj || !fileObj.url) return "(Local/unfetched file)";
+      const res = await fetch(fileObj.url);
+      const htmlTxt = await res.text();
+      const doc = new DOMParser().parseFromString(htmlTxt, "text/html");
+      const lines = Array.from(doc.querySelectorAll(".line")).map((el, i) => `${i + 1}: ${el.querySelector("span")?.textContent || ""}`);
+      if (!lines.length) return htmlTxt.slice(0, 3200);
+      if (lines.length <= 130) return lines.join("\n");
+      const center = Math.max(1, (lineHints[0] || 1) - 25);
+      return lines.slice(center - 1, center + 105).join("\n") + `\n... [trimmed ${lines.length} lines for free/no-login AI token limits]`;
+    }
+
+    const [codeA, codeB] = await Promise.all([
+      extractCleanSlice(fA, topSyms.map(s => s.lineA).filter(Boolean)),
+      extractCleanSlice(fB, topSyms.map(s => s.lineB).filter(Boolean))
+    ]);
+
+    const pType = typeof classifyPairType === "function" ? classifyPairType(fA.label, fB.label) : "Pair";
+    const statsLine = LAST_STATS_STATE
+      ? `Stats Horizon ${LAST_STATS_STATE.range}: Half-Life r1/2=#${LAST_STATS_STATE.rHalf}, Slope α=${LAST_STATS_STATE.alpha} (R²=${LAST_STATS_STATE.rSq}), Mean Z=${LAST_STATS_STATE.meanZ}`
+      : `Workspace Graph: ${Object.keys(ALL_FILES).length} files, ${ALL_PAIRS.length} ranked pairs`;
+
+    const bundle = [
+      `=== STATELESS ARCHITECTURE CONTEXT BUNDLE (ZERO-UPLOAD / FRESH-CHAT READY) ===`,
+      `Pair Rank: #${pairIdx + 1} of ${ALL_PAIRS.length} [${pType}]`,
+      `High-IDF Shared Symbols (${p.shared.length} total): ${sharedList}`,
+      `${statsLine}`,
+      `\n--- FILE A: ${fA.label} ---\n${codeA}`,
+      `\n--- FILE B: ${fB.label} ---\n${codeB}`,
+      `\n=== YOUR TASK ===\n1. Trace how File A and File B interact through these shared symbols.\n2. Identify whether this represents a declaration-implementation bond, cross-version evolution, or runtime subsystem call.\n3. Highlight critical invariants, edge cases, or concurrency/memory risks.`
+    ].join("\n");
+
+    await navigator.clipboard.writeText(bundle);
+    btn.textContent = "✅ Copied! Paste in Any AI Chat";
+    setTimeout(() => { btn.textContent = origTxt; }, 2600);
+  } catch (err) {
+    btn.textContent = origTxt;
+    alert("Could not copy bundle: " + err.message);
+  }
+}
 
 
 document.addEventListener("keydown", e => {
