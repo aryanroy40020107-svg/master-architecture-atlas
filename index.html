@@ -618,6 +618,7 @@ function renderGlobalSymCard(sym, highlightKeys = []) {
 }
 
 function inspectPair(pairIdx) {
+  window.ACTIVE_PAIR_IDX = idx;
   const p = ALL_PAIRS[pairIdx];
   if (!p) return;
   const sortedAll = getSortedFileKeys();
@@ -1698,9 +1699,14 @@ function showDotPreviewCard(item, rankNum) {
   const syms = getWeightedSyms(item.p.shared, 6).map(s => `<code>${s.sym}</code>`).join(", ");
   info.innerHTML = `<strong style="color:#d29922;">Rank #${rankNum}</strong> &bull; <strong>${fA}</strong> &harr; <strong>${fB}</strong><br>` +
     `Shared: <strong style="color:#3fb950;">${item.k}</strong> | Jaccard (X): <strong>${item.jaccard.toFixed(3)}</strong> | Z-Score (Y): <strong style="color:#58a6ff;">${item.zScore.toFixed(2)}</strong> | High-IDF Symbols: ${syms}`;
-  btn.onclick = () => { closeStatsLab(); inspectPair(item.origIdx); };
+    const actionsWrap = btn.parentElement;
+  actionsWrap.innerHTML =
+    `<button id="stats-dot-jump-btn" onclick="closeStatsLab();inspectPair(${item.origIdx})" style="border-color:#3fb950;color:#3fb950;font-weight:bold;">🔍 Open Pair in Room 2</button>` +
+    `<button onclick="window.ACTIVE_PAIR_IDX=${item.origIdx};copyAiContextBundle()" style="border-color:#d29922;color:#d29922;font-weight:bold;">📋 Copy AI Bundle (#${rankNum})</button>` +
+    `<button onclick="document.getElementById('stats-dot-preview').style.display='none'">✕</button>`;
   box.style.display = "flex";
 }
+
 
 ["stats-decay-canvas", "stats-scatter-canvas"].forEach((cid, i) => {
   const cv = document.getElementById(cid);
@@ -1743,9 +1749,10 @@ async function copyAiContextBundle() {
 
   try {
     // Picks active pair from: (1) Room 2 CURRENT_PAIR_IDX, (2) Stats Lab preview dot, or (3) #1 top pair
-    const pairIdx = (typeof CURRENT_PAIR_IDX === "number" && ALL_PAIRS[CURRENT_PAIR_IDX])
-      ? CURRENT_PAIR_IDX
+    const pairIdx = (typeof window.ACTIVE_PAIR_IDX === "number" && ALL_PAIRS[window.ACTIVE_PAIR_IDX])
+      ? window.ACTIVE_PAIR_IDX
       : (LAST_PREVIEW_ITEM && ALL_PAIRS[LAST_PREVIEW_ITEM.item.origIdx] ? LAST_PREVIEW_ITEM.item.origIdx : 0);
+
     const p = ALL_PAIRS[pairIdx];
     const fA = ALL_FILES[p.a], fB = ALL_FILES[p.b];
     const topSyms = typeof getWeightedSyms === "function" ? getWeightedSyms(p.shared, 15) : p.shared.slice(0, 15);
