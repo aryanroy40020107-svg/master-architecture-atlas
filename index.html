@@ -1063,7 +1063,9 @@ window.addEventListener("DOMContentLoaded", () => {
         <option value="65">2.5× Fast</option>
       </select>
       <button onclick="pinCurrentStatsSnapshot()" style="border-color:#d29922;color:#d29922;">📸 Pin Snapshot (<span id="stats-snap-count">0</span>)</button>
+      <button id="stats-sym-mode-btn" onclick="cycleSymFilterMode()" style="border-color:#79c0ff;color:#79c0ff;" title="Switch between Adaptive Math IDF threshold, Top 5, or All shared symbols">🎯 Symbols: Adaptive Math</button>
       <button onclick="exportConsolidatedStatsPDF()" style="border-color:#a371f7;color:#a371f7;font-weight:bold;">📄 Consolidated PDF Report</button>
+
       <div style="display:flex;align-items:center;gap:5px;font-size:12px;">
         <span>Rank</span>
         <input type="number" id="stats-start-input" min="1" value="1" style="width:68px;padding:3px 5px;" onchange="setStatsExactRange(this.value, document.getElementById('stats-end-input').value)" title="Start Rank">
@@ -1577,7 +1579,7 @@ function exportConsolidatedStatsPDF() {
   const snapRows = snaps.map((sn, i) => `<tr><td>${i + 1}</td><td>${sn.range}</td><td>α=${sn.alpha} (R²=${sn.rSq})</td><td>Z=${sn.meanZ}</td><td>${sn.clustPct}%</td><td>${sn.hero}</td></tr>`).join("");
   const pairRows = LAST_STATS_STATE.winSlice.slice(0, 80).map((d, i) => {
     const pType = classifyPairType(ALL_FILES[d.p.a].label, ALL_FILES[d.p.b].label);
-    return `<tr><td>#${LAST_STATS_STATE.s + i}</td><td><strong>[${pType}]</strong> ${ALL_FILES[d.p.a].label} &harr; ${ALL_FILES[d.p.b].label}</td><td>${d.k}</td><td>${d.jaccard.toFixed(3)}</td><td>${d.zScore.toFixed(2)}</td><td>${d.p.shared.slice(0, 5).map(x => x.sym).join(", ")}</td></tr>`;
+    return `<tr><td>#${LAST_STATS_STATE.s + i}</td><td><strong>[${pType}]</strong> ${ALL_FILES[d.p.a].label} &harr; ${ALL_FILES[d.p.b].label}</td><td>${d.k}</td><td>${d.jaccard.toFixed(3)}</td><td>${d.zScore.toFixed(2)}</td><td>${getWeightedSyms(d.p.shared, 5).map(x => x.sym).join(", ")}</td></tr>`;
   }).join("");
 
 
@@ -1605,10 +1607,32 @@ function computeSymIdf() {
   Object.keys(docFreq).forEach(sym => { SYM_IDF_MAP[sym] = Math.log(N / Math.max(1, docFreq[sym])); });
 }
 
-function getWeightedSyms(sharedArr, limit = 6) {
-  if (!Object.keys(SYM_IDF_MAP).length) computeSymIdf();
-  return [...sharedArr].sort((a, b) => (SYM_IDF_MAP[b.sym] || 0) - (SYM_IDF_MAP[a.sym] || 0)).slice(0, limit);
+let SYM_FILTER_MODE = "adaptive"; // "adaptive" | "top5" | "all"
+
+function cycleSymFilterMode() {
+  const order = ["adaptive", "top5", "all"];
+  const labels = { adaptive: "🎯 Symbols: Adaptive Math", top5: "🎯 Symbols: Top 5", all: "🎯 Symbols: All" };
+  SYM_FILTER_MODE = order[(order.indexOf(SYM_FILTER_MODE) + 1) % order.length];
+  const btn = document.getElementById("stats-sym-mode-btn");
+  if (btn) btn.textContent = labels[SYM_FILTER_MODE];
+  if (LAST_STATS_STATE) onStatsSliderMove(STATS_RANGE_END, false);
 }
+
+function getWeightedSyms(sharedArr, fallbackLimit = 6) {
+  if (!Object.keys(SYM_IDF_MAP).length) computeSymIdf();
+  const sorted = [...sharedArr].sort((a, b) => (SYM_IDF_MAP[b.sym] || 0) - (SYM_IDF_MAP[a.sym] || 0));
+  if (SYM_FILTER_MODE === "all") return sorted;
+  if (SYM_FILTER_MODE === "top5" || sorted.length <= 3) return sorted.slice(0, fallbackLimit);
+
+  // Adaptive Statistical Cutoff: keep symbols >= (pair mean IDF + 0.75 * pair stdDev IDF), bounded [2 .. 25]
+  const scores = sorted.map(s => SYM_IDF_MAP[s.sym] || 0);
+  const mean = scores.reduce((a, b) => a + b, 0) / scores.length;
+  const std = Math.sqrt(scores.reduce((a, b) => a + (b - mean) ** 2, 0) / scores.length);
+  const cutoff = mean + 0.75 * std;
+  const adaptive = sorted.filter(s => (SYM_IDF_MAP[s.sym] || 0) >= cutoff);
+  return adaptive.length >= 2 ? adaptive.slice(0, 25) : sorted.slice(0, Math.min(2, sorted.length));
+}
+
 
 function toggleScaleCalibration() {
   AUTO_SCALE_CAL = !AUTO_SCALE_CAL;
