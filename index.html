@@ -1108,7 +1108,8 @@ window.addEventListener("DOMContentLoaded", () => {
         <div style="display:flex;justify-content:space-between;align-items:center;font-size:12px;color:#8b949e;margin-bottom:6px;">
           <span>Rank-Decay S(r) (Wheel Zoom / Click Rank)</span>
           
-          <span><button id="scale-cal-btn-1" onclick="toggleScaleCalibration()" title="Toggle Auto-Stretching Axis Ticks vs Fixed Global Scale">📏 Auto Scale</button> <button onclick="zoomStatsChart(1, 1.5)">+</button> <button onclick="zoomStatsChart(1, 0.67)">&minus;</button> <button onclick="zoomStatsChart(1, 0)">1&times;</button></span>
+          <span><button id="scale-cal-btn-1" onclick="toggleScaleCalibration()">📏 Auto Scale</button> <button onclick="panStatsChart(1, 45, 0)">&larr;</button><button onclick="panStatsChart(1, 0, 35)">&uarr;</button><button onclick="panStatsChart(1, 0, -35)">&darr;</button><button onclick="panStatsChart(1, -45, 0)">&rarr;</button> <button onclick="zoomStatsChart(1, 1.5)">+</button> <button onclick="zoomStatsChart(1, 0.67)">&minus;</button> <button onclick="zoomStatsChart(1, 0)">1&times;</button></span>
+
 
         </div>
         <canvas id="stats-decay-canvas" width="600" height="270" style="width:100%;height:270px;display:block;cursor:crosshair;"></canvas>
@@ -1116,6 +1117,7 @@ window.addEventListener("DOMContentLoaded", () => {
       <div style="background:rgba(13,17,23,0.75);border:1px solid #30363d;border-radius:8px;padding:10px;">
         <div style="display:flex;justify-content:space-between;align-items:center;font-size:12px;color:#8b949e;margin-bottom:6px;">
           <span>Confidence Scatter: J vs. Z (Wheel Zoom / Click Dot)</span>
+          <span><button id="scale-cal-btn-2" onclick="toggleScaleCalibration()">📏 Auto Scale</button> <button onclick="panStatsChart(2, 45, 0)">&larr;</button><button onclick="panStatsChart(2, 0, 35)">&uarr;</button><button onclick="panStatsChart(2, 0, -35)">&darr;</button><button onclick="panStatsChart(2, -45, 0)">&rarr;</button> <button onclick="zoomStatsChart(2, 1.5)">+</button> <button onclick="zoomStatsChart(2, 0.67)">&minus;</button> <button onclick="zoomStatsChart(2, 0)">1&times;</button></span>
           <button id="scale-cal-btn-2" onclick="toggleScaleCalibration()">📏 Auto Scale</button>
           <span><button onclick="zoomStatsChart(2, 1.5)">+</button> <button onclick="zoomStatsChart(2, 0.67)">&minus;</button> <button onclick="zoomStatsChart(2, 0)">1&times;</button></span>
         </div>
@@ -1611,6 +1613,8 @@ let SYM_FILTER_MODE = "adaptive"; // "adaptive" | "top5" | "all"
 
 let LAST_PREVIEW_ITEM = null;
 
+let LAST_PREVIEW_ITEM = null;
+
 function cycleSymFilterMode() {
   const order = ["adaptive", "top5", "all"];
   const labels = { adaptive: "🎯 Symbols: Adaptive Math", top5: "🎯 Symbols: Top 5", all: "🎯 Symbols: All" };
@@ -1622,6 +1626,13 @@ function cycleSymFilterMode() {
   }
   if (LAST_STATS_STATE) onStatsSliderMove(STATS_RANGE_END, false);
 }
+
+function panStatsChart(which, dx, dy) {
+  if (which === 1) { PAN1_X += dx; PAN1_Y += dy; }
+  else { PAN2_X += dx; PAN2_Y += dy; }
+  if (LAST_STATS_STATE) onStatsSliderMove(STATS_RANGE_END, false);
+}
+
 
 
 function getWeightedSyms(sharedArr, fallbackLimit = 6) {
@@ -1711,11 +1722,19 @@ document.addEventListener("keydown", e => {
   const overlay = document.getElementById("stats-lab-overlay");
   if (!overlay || overlay.style.display === "none") return;
   if (e.key === "Escape") { closeStatsLab(); }
-  if (e.key === " " || e.key.toLowerCase() === "k") {
+    if (e.key === " " || e.key.toLowerCase() === "k") {
     e.preventDefault();
     toggleStatsPlayback();
   }
+  if (e.key.startsWith("Arrow")) {
+    e.preventDefault();
+    const dx = e.key === "ArrowLeft" ? 45 : (e.key === "ArrowRight" ? -45 : 0);
+    const dy = e.key === "ArrowUp" ? 35 : (e.key === "ArrowDown" ? -35 : 0);
+    panStatsChart(1, dx, dy);
+    panStatsChart(2, dx, dy);
+  }
 });
+
 </script>
 </body>
 </html>
