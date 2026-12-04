@@ -40,7 +40,14 @@
     Auto-Save &amp; Reload URLs
   </label>
   <button class="btn-accent" onclick="openStatsLab()" style="border-color:#3fb950;color:#3fb950;">📊 Coupling Stats &amp; Decay Lab</button>
-  <button id="ai-bundle-btn" onclick="copyAiContextBundle()" style="border-color:#d29922;color:#d29922;font-weight:bold;" title="Packs active pair code + IDF symbols + Z-score stats into a token-budgeted text prompt for free/no-login AI chats">📋 Copy AI Prompt Bundle</button>
+  <button id="ai-bundle-btn" onclick="copyAiContextBundle()" style="border-color:#d29922;color:#d29922;font-weight:bold;" title="Packs 4-algorithm architectural evidence bundle for free/no-login AI chats">📋 Copy AI Prompt Bundle</button>
+  <select id="ai-prompt-mode" title="Choose analysis goal for copied AI prompt">
+    <option value="story" selected>1. Explain Like I'm Learning (Analogy)</option>
+    <option value="flow">2. Trace Data &amp; Control Flow</option>
+    <option value="evolution">3. Version Diff &amp; Evolution Story</option>
+    <option value="audit">4. Bug, Security &amp; Edge-Case Audit</option>
+    <option value="clone">5. Rebuild / 30-Line Mini-Clone</option>
+  </select>
 
   <button id="spectrum-toggle-btn" onclick="toggleSpectrumTint()" title="Gradual math-calibrated color spectrum on pair cards">🎨 Spectrum Tint: OFF</button>
   <a href="guide.html" target="_blank" style="background:#1f6feb22;border:1px solid #58a6ff;color:#58a6ff;padding:5px 9px;border-radius:6px;font-size:12px;font-weight:bold;text-decoration:none;">Guide</a>
@@ -502,9 +509,12 @@ function renderPairs() {
   const q = document.getElementById("pair-filter").value.toLowerCase();
   const box = document.getElementById("pairs-list");
   const indexedPairs = ALL_PAIRS.map((p, idx) => ({ p, rank: idx + 1 }));
-  const filtered = indexedPairs.filter(({ p, rank }) =>
-    (`#${rank}`).includes(q) || p.a.toLowerCase().includes(q) || p.b.toLowerCase().includes(q) || p.shared.some(s => s.sym.toLowerCase().includes(q))
-  );
+  const tokens = q.trim().split(/\s+/).filter(Boolean);
+  const filtered = tokens.length === 0 ? indexedPairs : indexedPairs.filter(({ p, rank }) => {
+    const hay = `#${rank} ${p.a} ${p.b} ${ALL_FILES[p.a]?.label || ""} ${ALL_FILES[p.b]?.label || ""} ${p.shared.map(s => s.sym).join(" ")}`.toLowerCase();
+    return tokens.every(tok => hay.includes(tok));
+  });
+
 
   const total = filtered.length;
   const s = total ? Math.max(1, Math.min(PAIR_RANGE_START, total)) : 0;
@@ -535,7 +545,9 @@ function renderPairs() {
   const gamma = Math.max(0.35, Math.min(1.6, Math.log(2) / Math.log(1 + rHalf / Math.max(1, total))));
 
   box.innerHTML = controls + shown.map(({ p, rank }) => {
-    const preview = p.shared.slice(0, 6).map(symObj => `<span class="blue-word">${symObj.sym}</span>`).join(", ");
+    const topPreviewSyms = typeof getWeightedSyms === "function" ? [...p.shared].sort((a, b) => (SYM_IDF_MAP[b.sym] || 0) - (SYM_IDF_MAP[a.sym] || 0)).slice(0, 6) : p.shared.slice(0, 6);
+    const preview = topPreviewSyms.map(symObj => `<span class="blue-word">${symObj.sym}</span>`).join(", ");
+
     let cardStyle = "";
     if (window.SPECTRUM_TINT_ON && total > 0) {
       const norm = sMax > sMin ? (p.shared.length - sMin) / (sMax - sMin) : 1;
@@ -629,8 +641,10 @@ function inspectPair(pairIdx) {
   setActiveScope(`pair:${p.a}<->${p.b}`, `${la} <-> ${lb} [${seqNums}]`);
 
   CURRENT_HIGHLIGHT_KEYS = [p.a, p.b];
-  CURRENT_SHARED_SYMS = p.shared.map(s => s.sym);
+  if (typeof computeSymIdf === "function" && !Object.keys(SYM_IDF_MAP).length) computeSymIdf();
+  CURRENT_SHARED_SYMS = [...p.shared].sort((a, b) => (SYM_IDF_MAP[b.sym] || 0) - (SYM_IDF_MAP[a.sym] || 0)).map(s => s.sym);
   renderSharedKeywordBar(CURRENT_SHARED_SYMS[0] || null);
+
 }
 
 function inspectCustomGroup() {
@@ -1739,59 +1753,216 @@ function showDotPreviewCard(item, rankNum) {
     }
   });
 });
-async function copyAiContextBundle() {
-  if (!ALL_PAIRS || !ALL_PAIRS.length) {
-    return alert("Crawl at least one index URL or upload a local folder first!");
+// === REFINED ALGORITHM 1: Execution-Role-Diversified Multi-Window Selection ===
+function extractRoleDiversifiedWindows(fullLines, topSyms) {
+  if (!fullLines.length) return { text: "(Local/unfetched file)", activeSyms: new Set() };
+  if (fullLines.length <= 125) {
+    const active = new Set(topSyms.filter(s => fullLines.some(l => l.includes(s.sym))).map(s => s.sym));
+    return { text: fullLines.map((t, i) => `${i + 1}: ${t}`).join("\n"), activeSyms: active };
   }
+
+  const roleRegex = {
+    W1_Producer: /\b(send|post|submit|dispatch|enqueue|emit|create|alloc|write|push|spawn|call)\b/i,
+    W2_Consumer: /\b(recv|receive|reply|handle|callback|on_|complete|finish|read|pop|consume|ack)\b/i,
+    W3_State: /\b(switch|state|flags|status|mutex|lock|atomic|set_|clear_|assert|panic|return)\b/i
+  };
+
+  // Score candidate lines using S(w) = IDF I(w) + Transition Relevance T(w)
+  const candidates = [];
+  fullLines.forEach((line, idx) => {
+    const lineNo = idx + 1;
+    let idfSum = 0;
+    const matched = [];
+    topSyms.forEach(s => {
+      if (line.includes(s.sym)) {
+        idfSum += (SYM_IDF_MAP[s.sym] || 1.0);
+        matched.push(s.sym);
+      }
+    });
+    if (!matched.length) return;
+    let role = "W3_State", tBoost = 0.5;
+    if (roleRegex.W1_Producer.test(line)) { role = "W1_Producer"; tBoost = 2.2; }
+    else if (roleRegex.W2_Consumer.test(line)) { role = "W2_Consumer"; tBoost = 2.2; }
+    else if (roleRegex.W3_State.test(line)) { role = "W3_State"; tBoost = 1.6; }
+    candidates.push({ lineNo, score: idfSum + tBoost, role, matched });
+  });
+
+  candidates.sort((a, b) => b.score - a.score);
+  const picked = [];
+  const rolesOrder = ["W1_Producer", "W2_Consumer", "W3_State"];
+
+  // First pass: diversify across execution roles with >= 35-line spatial separation
+  rolesOrder.forEach(targetRole => {
+    const hit = candidates.find(c => c.role === targetRole && picked.every(p => Math.abs(p.lineNo - c.lineNo) >= 35));
+    if (hit) picked.push(hit);
+  });
+  // Second pass: fill remaining slots (up to 3 windows) with highest S(w) non-overlapping anchors
+  candidates.forEach(c => {
+    if (picked.length < 3 && picked.every(p => Math.abs(p.lineNo - c.lineNo) >= 35)) picked.push(c);
+  });
+  if (!picked.length && topSyms[0]?.lineA) picked.push({ lineNo: topSyms[0].lineA, role: "Anchor", matched: [topSyms[0].sym] });
+
+  picked.sort((a, b) => a.lineNo - b.lineNo);
+  const activeSyms = new Set();
+  const chunks = picked.map(w => {
+    w.matched.forEach(m => activeSyms.add(m));
+    const start = Math.max(1, w.lineNo - 14);
+    const end = Math.min(fullLines.length, w.lineNo + 24);
+    const body = fullLines.slice(start - 1, end).map((t, i) => `${start + i}: ${t}`).join("\n");
+    return `// [${w.role} @ L${w.lineNo} | key: ${w.matched.slice(0, 3).join(", ")}]\n${body}`;
+  });
+  return { text: chunks.join("\n// ... [non-overlapping window gap] ...\n"), activeSyms };
+}
+// === REFINED ALGORITHM 2: Hub-Penalized Triangle Bridge Centrality ===
+function computeHubPenalizedBridges(fileA, fileB, topLimit = 5) {
+  const deg = {};
+  const edgeA = {}, edgeB = {};
+  ALL_PAIRS.forEach(pair => {
+    deg[pair.a] = (deg[pair.a] || 0) + 1;
+    deg[pair.b] = (deg[pair.b] || 0) + 1;
+    const w = pair.shared.length;
+    const syms = pair.shared.slice(0, 4).map(s => s.sym);
+    if (pair.a === fileA && pair.b !== fileB) edgeA[pair.b] = { w, syms };
+    if (pair.b === fileA && pair.a !== fileB) edgeA[pair.a] = { w, syms };
+    if (pair.a === fileB && pair.b !== fileA) edgeB[pair.b] = { w, syms };
+    if (pair.b === fileB && pair.a !== fileA) edgeB[pair.a] = { w, syms };
+  });
+
+  const nodes = new Set([...Object.keys(edgeA), ...Object.keys(edgeB)]);
+  const scored = [];
+  nodes.forEach(x => {
+    const wA = edgeA[x]?.w || 0;
+    const wB = edgeB[x]?.w || 0;
+    const rawC = 2 * Math.min(wA, wB) + Math.max(wA, wB);
+    const globalDeg = deg[x] || 1;
+    const refinedC = rawC / (1 + 0.5 * Math.log(1 + globalDeg));
+    const tag = (wA > 0 && wB > 0) ? "Triangle Bridge A<->B" : (wA > 0 ? "Links File A" : "Links File B");
+    const bridgeSyms = [...new Set([...(edgeA[x]?.syms || []), ...(edgeB[x]?.syms || [])])].slice(0, 4);
+    scored.push({ x, wA, wB, rawC, refinedC, globalDeg, tag, bridgeSyms });
+  });
+
+  scored.sort((a, b) => b.refinedC - a.refinedC);
+  return scored.slice(0, topLimit);
+}
+
+// === REFINED ALGORITHM 3: Move-Aware, 3-Layer Version Evolution Analysis ===
+function analyzeThreeLayerEvolution(fullA, fullB) {
+  if (!fullA.length || !fullB.length) return { summary: "(Single or local file — evolution diff skipped)", abiSyms: new Set() };
+  const mapA = new Map(), mapB = new Map();
+  fullA.forEach((raw, idx) => { const t = raw.trim(); if (t && !t.startsWith("//") && !t.startsWith("/*")) { if (!mapA.has(t)) mapA.set(t, []); mapA.get(t).push(idx + 1); } });
+  fullB.forEach((raw, idx) => { const t = raw.trim(); if (t && !t.startsWith("//") && !t.startsWith("/*")) { if (!mapB.has(t)) mapB.set(t, []); mapB.get(t).push(idx + 1); } });
+
+  const exactOnlyA = [], exactOnlyB = [], movedBlocks = [], abiChanges = [];
+  const abiRegex = /^\s*(#define|struct\b|enum\b|typedef\b|class\b|def\b|fn\b|func\b|[a-zA-Z_][\w\s\*]+\([^;]*\)\s*\{?)/;
+  const abiSyms = new Set();
+
+  mapA.forEach((linesA, lineTxt) => {
+    if (!mapB.has(lineTxt)) {
+      exactOnlyA.push(`+ L${linesA[0]}: ${lineTxt}`);
+      if (abiRegex.test(lineTxt)) {
+        abiChanges.push(`+ [ABI/Decl] ${lineTxt}`);
+        (lineTxt.match(/\b[a-zA-Z_][a-zA-Z0-9_]{2,}\b/g) || []).forEach(id => abiSyms.add(id));
+      }
+    } else {
+      const linesB = mapB.get(lineTxt);
+      if (Math.abs(linesA[0] - linesB[0]) >= 15 && movedBlocks.length < 12) {
+        movedBlocks.push(`~ Moved (A:L${linesA[0]} <-> B:L${linesB[0]}): ${lineTxt.slice(0, 75)}`);
+      }
+    }
+  });
+  mapB.forEach((linesB, lineTxt) => {
+    if (!mapA.has(lineTxt)) {
+      exactOnlyB.push(`- L${linesB[0]}: ${lineTxt}`);
+      if (abiRegex.test(lineTxt)) {
+        abiChanges.push(`- [ABI/Decl] ${lineTxt}`);
+        (lineTxt.match(/\b[a-zA-Z_][a-zA-Z0-9_]{2,}\b/g) || []).forEach(id => abiSyms.add(id));
+      }
+    }
+  });
+
+  if (!exactOnlyA.length && !exactOnlyB.length) {
+    return { summary: `L1 Exact Diff: 0 additions/removals | L2 Moved Lines: ${movedBlocks.length} | L3 ABI Drift: 0 (100% identical code)`, abiSyms };
+  }
+  const linesOut = [
+    `L1 Exact Additions (+${exactOnlyA.length}) / Removals (-${exactOnlyB.length}) | L2 Relocated Lines: ${movedBlocks.length} | L3 Signature/ABI Changes: ${abiChanges.length}`,
+    ...(abiChanges.length ? [`[Layer 3 — Signature & ABI Drift]`, ...abiChanges.slice(0, 18)] : []),
+    ...(movedBlocks.length ? [`[Layer 2 — Relocated Unchanged Code]`, ...movedBlocks.slice(0, 8)] : []),
+    `[Layer 1 — Top Exact Additions/Removals]`,
+    ...exactOnlyB.slice(0, 15),
+    ...exactOnlyA.slice(0, 15)
+  ];
+  return { summary: linesOut.join("\n"), abiSyms };
+}
+
+async function copyAiContextBundle() {
+  if (!ALL_PAIRS || !ALL_PAIRS.length) return alert("Crawl at least one index URL or upload a local folder first!");
   const btn = document.getElementById("ai-bundle-btn");
   const origTxt = btn.textContent;
-  btn.textContent = "⏳ Packing AI Bundle...";
+  btn.textContent = "⏳ Running 4-Layer Correlation...";
 
   try {
-    // Picks active pair from: (1) Room 2 CURRENT_PAIR_IDX, (2) Stats Lab preview dot, or (3) #1 top pair
+    if (typeof computeSymIdf === "function" && !Object.keys(SYM_IDF_MAP).length) computeSymIdf();
     const pairIdx = (typeof window.ACTIVE_PAIR_IDX === "number" && ALL_PAIRS[window.ACTIVE_PAIR_IDX])
       ? window.ACTIVE_PAIR_IDX
       : (LAST_PREVIEW_ITEM && ALL_PAIRS[LAST_PREVIEW_ITEM.item.origIdx] ? LAST_PREVIEW_ITEM.item.origIdx : 0);
-
     const p = ALL_PAIRS[pairIdx];
     const fA = ALL_FILES[p.a], fB = ALL_FILES[p.b];
-    const topSyms = typeof getWeightedSyms === "function" ? getWeightedSyms(p.shared, 15) : p.shared.slice(0, 15);
-    const sharedList = topSyms.map(s => `${s.sym} (L${s.lineA || "?"}/L${s.lineB || "?"})`).join(", ");
+    const topSyms = typeof getWeightedSyms === "function" ? getWeightedSyms(p.shared, 18) : p.shared.slice(0, 18);
 
-    async function extractCleanSlice(fileObj, lineHints) {
-      if (!fileObj || !fileObj.url) return "(Local/unfetched file)";
-      const res = await fetch(fileObj.url);
-      const htmlTxt = await res.text();
-      const doc = new DOMParser().parseFromString(htmlTxt, "text/html");
-      const lines = Array.from(doc.querySelectorAll(".line")).map((el, i) => `${i + 1}: ${el.querySelector("span")?.textContent || ""}`);
-      if (!lines.length) return htmlTxt.slice(0, 3200);
-      if (lines.length <= 130) return lines.join("\n");
-      const center = Math.max(1, (lineHints[0] || 1) - 25);
-      return lines.slice(center - 1, center + 105).join("\n") + `\n... [trimmed ${lines.length} lines for free/no-login AI token limits]`;
+    async function fetchFullLines(fileObj) {
+      if (!fileObj || !fileObj.url) return [];
+      const doc = new DOMParser().parseFromString(await (await fetch(fileObj.url)).text(), "text/html");
+      return Array.from(doc.querySelectorAll(".line")).map(el => el.querySelector("span")?.textContent || "");
     }
+    const [fullA, fullB] = await Promise.all([fetchFullLines(fA), fetchFullLines(fB)]);
 
-    const [codeA, codeB] = await Promise.all([
-      extractCleanSlice(fA, topSyms.map(s => s.lineA).filter(Boolean)),
-      extractCleanSlice(fB, topSyms.map(s => s.lineB).filter(Boolean))
-    ]);
+    // Run Algorithms 1, 2, 3 & 4 (Cross-Algorithm Evidence Correlation Engine)
+    const winA = extractRoleDiversifiedWindows(fullA, topSyms);
+    const winB = extractRoleDiversifiedWindows(fullB, topSyms);
+    const bridges = computeHubPenalizedBridges(p.a, p.b, 5);
+    const evo = analyzeThreeLayerEvolution(fullA, fullB);
+
+    const bridgeSymsSet = new Set(bridges.flatMap(b => b.bridgeSyms));
+    const correlated = topSyms.map(s => {
+      const tags = [];
+      if (winA.activeSyms.has(s.sym) || winB.activeSyms.has(s.sym)) tags.push("Exec-Window");
+      if (bridgeSymsSet.has(s.sym)) tags.push("Hub-Bridge");
+      if (evo.abiSyms.has(s.sym)) tags.push("ABI-Drift");
+      return `${s.sym}${tags.length ? ` [${tags.join("+")}]` : ""}`;
+    });
+
+    const bridgeBlock = bridges.length
+      ? bridges.map((b, i) => `${i + 1}. [${b.tag}] ${ALL_FILES[b.x]?.label || b.x} | C''=${b.refinedC.toFixed(1)} (raw C=${b.rawC}, deg=${b.globalDeg}) | key: ${b.bridgeSyms.join(", ")}`).join("\n")
+      : "(No external 2-hop bridge neighbors in loaded scope)";
 
     const pType = typeof classifyPairType === "function" ? classifyPairType(fA.label, fB.label) : "Pair";
     const statsLine = LAST_STATS_STATE
       ? `Stats Horizon ${LAST_STATS_STATE.range}: Half-Life r1/2=#${LAST_STATS_STATE.rHalf}, Slope α=${LAST_STATS_STATE.alpha} (R²=${LAST_STATS_STATE.rSq}), Mean Z=${LAST_STATS_STATE.meanZ}`
       : `Workspace Graph: ${Object.keys(ALL_FILES).length} files, ${ALL_PAIRS.length} ranked pairs`;
 
+    const mode = document.getElementById("ai-prompt-mode")?.value || "story";
+    const taskMap = {
+      story: `=== YOUR TASK: EXPLAIN LIKE I'M LEARNING (ANALOGY + STORY, ZERO JARGON) ===\nUse a simple everyday analogy (like a security guard, phonebook, or assembly line). Avoid heavy academic or compiler jargon.\n1. Explain in 2 plain sentences what File A does and what File B does.\n2. Using the [Exec-Window] and [Hub-Bridge] symbols, tell a simple story of how File A, File B, and their top bridge neighbor coordinate.\n3. Give 3 short, easy-to-remember takeaways.`,
+      flow: `=== YOUR TASK: TRACE DATA & CONTROL FLOW STEP-BY-STEP ===\nUsing the W1_Producer, W2_Consumer, and W3_State windows plus the Hub-Penalized Bridges:\n1. Trace who creates/dispatches the data, who consumes/replies, and how state transitions occur.\n2. Explain the role of the top Triangle Bridge orchestrator.\n3. Distinguish confirmed source evidence from inferred runtime behavior.`,
+      evolution: `=== YOUR TASK: 3-LAYER VERSION EVOLUTION & ABI DRIFT STORY ===\nUsing the Move-Aware L1/L2/L3 Evolution Diff:\n1. Separate cosmetic/relocated blocks (L2) from genuine additions/removals (L1) and signature/ABI drift (L3).\n2. Explain what architectural bottleneck or new feature drove these changes.\n3. Note whether any changed ABI symbols impact the Hub-Penalized Bridge modules.`,
+      audit: `=== YOUR TASK: BUG, SECURITY & EDGE-CASE AUDIT ===\nInspect the execution windows, bridge contracts, and ABI drift:\n1. Identify shared assumptions (null checks, locking, memory lifetimes, or architecture ABI rules).\n2. Highlight what breaks if File A changes without updating File B or its top bridge.\n3. Rank the top 3 concrete bug or security risks with confidence levels.`,
+      clone: `=== YOUR TASK: REBUILD / 30-LINE MINI-CLONE BLUEPRINT ===\nStrip away production boilerplate and build a tiny working toy version:\n1. Summarize the core Producer -> Consumer -> State pattern in 2 sentences.\n2. Write a clean, self-contained ~30-line Python or C mini-clone.\n3. Show how to run and modify it to test edge cases.`
+    };
+
     const bundle = [
-      `=== STATELESS ARCHITECTURE CONTEXT BUNDLE (ZERO-UPLOAD / FRESH-CHAT READY) ===`,
+      `=== 4-LAYER ARCHITECTURAL EVIDENCE BUNDLE (PROVENANCE & CORRELATION VERIFIED) ===`,
       `Pair Rank: #${pairIdx + 1} of ${ALL_PAIRS.length} [${pType}]`,
-      `High-IDF Shared Symbols (${p.shared.length} total): ${sharedList}`,
+      `Correlated High-IDF Symbols: ${correlated.join(", ")}`,
       `${statsLine}`,
-      `\n--- FILE A: ${fA.label} ---\n${codeA}`,
-      `\n--- FILE B: ${fB.label} ---\n${codeB}`,
-      `\n=== YOUR TASK ===\n1. Trace how File A and File B interact through these shared symbols.\n2. Identify whether this represents a declaration-implementation bond, cross-version evolution, or runtime subsystem call.\n3. Highlight critical invariants, edge cases, or concurrency/memory risks.`
+      `\n--- LAYER 2: TOP 5 HUB-PENALIZED BRIDGE NEIGHBORS C''(X) ---\n${bridgeBlock}`,
+      `\n--- LAYER 1A: FILE A EXECUTION WINDOWS (${fA.label}) ---\n${winA.text}`,
+      `\n--- LAYER 1B: FILE B EXECUTION WINDOWS (${fB.label}) ---\n${winB.text}`,
+      `\n--- LAYER 3: MOVE-AWARE 3-LAYER EVOLUTION & ABI DIFF ---\n${evo.summary}`,
+      `\n${taskMap[mode] || taskMap.story}`
     ].join("\n");
 
     await navigator.clipboard.writeText(bundle);
-    btn.textContent = "✅ Copied! Paste in Any AI Chat";
+    btn.textContent = "✅ Copied 4-Layer Bundle!";
     setTimeout(() => { btn.textContent = origTxt; }, 2600);
   } catch (err) {
     btn.textContent = origTxt;
