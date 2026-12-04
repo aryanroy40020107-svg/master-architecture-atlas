@@ -618,7 +618,7 @@ function renderGlobalSymCard(sym, highlightKeys = []) {
 }
 
 function inspectPair(pairIdx) {
-  window.ACTIVE_PAIR_IDX = idx;
+  window.ACTIVE_PAIR_IDX = pairidx;
   const p = ALL_PAIRS[pairIdx];
   if (!p) return;
   const sortedAll = getSortedFileKeys();
