@@ -1609,14 +1609,20 @@ function computeSymIdf() {
 
 let SYM_FILTER_MODE = "adaptive"; // "adaptive" | "top5" | "all"
 
+let LAST_PREVIEW_ITEM = null;
+
 function cycleSymFilterMode() {
   const order = ["adaptive", "top5", "all"];
   const labels = { adaptive: "🎯 Symbols: Adaptive Math", top5: "🎯 Symbols: Top 5", all: "🎯 Symbols: All" };
   SYM_FILTER_MODE = order[(order.indexOf(SYM_FILTER_MODE) + 1) % order.length];
   const btn = document.getElementById("stats-sym-mode-btn");
   if (btn) btn.textContent = labels[SYM_FILTER_MODE];
+  if (LAST_PREVIEW_ITEM && document.getElementById("stats-dot-preview")?.style.display !== "none") {
+    showDotPreviewCard(LAST_PREVIEW_ITEM.item, LAST_PREVIEW_ITEM.rankNum);
+  }
   if (LAST_STATS_STATE) onStatsSliderMove(STATS_RANGE_END, false);
 }
+
 
 function getWeightedSyms(sharedArr, fallbackLimit = 6) {
   if (!Object.keys(SYM_IDF_MAP).length) computeSymIdf();
@@ -1655,6 +1661,7 @@ function zoomStatsChart(which, factor) {
 }
 
 function showDotPreviewCard(item, rankNum) {
+  LAST_PREVIEW_ITEM = { item, rankNum };
   const box = document.getElementById("stats-dot-preview");
   const info = document.getElementById("stats-dot-info");
   const btn = document.getElementById("stats-dot-jump-btn");
