@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en">
-<head>
+<head>    
 <meta charset="utf-8">
 <title>Master Architecture Atlas — Bidirectional Cross-Repo Symbol &amp; Multi-PDF Mapper</title>
 <style>
@@ -1331,10 +1331,76 @@ function recomputeStatsLab() {
     <div class="card"><div style="color:#8b949e;font-size:11px;">High-Confidence Cluster Density</div><strong style="color:#a371f7;font-size:17px;">${clustPct}%</strong> <span style="font-size:11px;color:#8b949e;">(Z&ge;3.0 &amp; J&ge;0.15)</span></div>
   `;
 
-  renderStatsCanvases(winSlice, rHalf, rQtr, alpha, sMax);
+    renderStatsCanvases(winSlice, rHalf, rQtr, alpha, sMax);
   renderStatsVerdict(alpha, rSq, Number(meanZ), Number(clustPct), rHalf, M, winSlice, s, e, isAutoSweep);
 }
-function renderStatsVerdict(alpha, rSq, meanZ, clustPct, rHalf, M, winSlice, s, e, isAutoSweep) {
+
+function renderStatsCanvases(winSlice, rHalf, rQtr, alpha, sMax) {
+  const c1 = document.getElementById("stats-decay-canvas");
+  const ctx1 = c1.getContext("2d");
+  const W1 = c1.width, H1 = c1.height, pad = 36;
+  ctx1.clearRect(0, 0, W1, H1);
+  ctx1.strokeStyle = "#30363d";
+  ctx1.strokeRect(pad, 10, W1 - pad - 12, H1 - pad - 10);
+
+  const n = winSlice.length;
+  if (n >= 2) {
+    ctx1.beginPath(); ctx1.strokeStyle = "#3fb950"; ctx1.lineWidth = 2.4;
+    winSlice.forEach((d, idx) => {
+      const x = pad + (idx / (n - 1)) * (W1 - pad - 12);
+      const y = 10 + (1 - d.k / Math.max(1, sMax)) * (H1 - pad - 10);
+      idx === 0 ? ctx1.moveTo(x, y) : ctx1.lineTo(x, y);
+    });
+    ctx1.stroke();
+
+    ctx1.beginPath(); ctx1.strokeStyle = "#58a6ff"; ctx1.setLineDash([4, 4]);
+    winSlice.forEach((_, idx) => {
+      const pred = sMax * Math.pow(STATS_RANGE_START + idx, -alpha);
+      const x = pad + (idx / (n - 1)) * (W1 - pad - 12);
+      const y = 10 + (1 - Math.min(sMax, pred) / Math.max(1, sMax)) * (H1 - pad - 10);
+      idx === 0 ? ctx1.moveTo(x, y) : ctx1.lineTo(x, y);
+    });
+    ctx1.stroke(); ctx1.setLineDash([]);
+  }
+
+  [[rHalf, "#d29922", "r1/2"], [rQtr, "#ff7b72", "r1/4"]].forEach(([rk, col, lbl]) => {
+    if (rk >= STATS_RANGE_START && rk <= STATS_RANGE_END && n >= 2) {
+      const mx = pad + ((rk - STATS_RANGE_START) / (n - 1)) * (W1 - pad - 12);
+      ctx1.strokeStyle = col;
+      ctx1.beginPath(); ctx1.moveTo(mx, 10); ctx1.lineTo(mx, H1 - pad); ctx1.stroke();
+      ctx1.fillStyle = col; ctx1.font = "11px monospace";
+      ctx1.fillText(`${lbl}=#${rk}`, Math.min(W1 - 78, mx + 4), 24);
+    }
+  });
+  ctx1.fillStyle = "#8b949e"; ctx1.font = "11px monospace";
+  ctx1.fillText(`S(1)=${sMax}`, 4, 20);
+  ctx1.fillText(`Rank #${STATS_RANGE_START} .. #${STATS_RANGE_END}`, pad, H1 - 10);
+
+  const c2 = document.getElementById("stats-scatter-canvas");
+  const ctx2 = c2.getContext("2d");
+  const W2 = c2.width, H2 = c2.height;
+  ctx2.clearRect(0, 0, W2, H2);
+  ctx2.strokeStyle = "#30363d";
+  ctx2.strokeRect(pad, 10, W2 - pad - 12, H2 - pad - 10);
+
+  const maxJ = Math.max(0.25, ...winSlice.map(d => d.jaccard));
+  const maxZ = Math.max(6, ...winSlice.map(d => d.zScore));
+  STATS_SCATTER_POINTS = [];
+  winSlice.forEach(d => {
+    const px = pad + (d.jaccard / maxJ) * (W2 - pad - 12);
+    const py = 10 + (1 - Math.max(0, d.zScore) / maxZ) * (H2 - pad - 10);
+    STATS_SCATTER_POINTS.push({ px, py, origIdx: d.origIdx });
+    ctx2.fillStyle = d.zScore >= 5 ? "#3fb950" : (d.zScore >= 2.5 ? "#58a6ff" : "#d29922");
+    ctx2.beginPath(); ctx2.arc(px, py, 3.6, 0, Math.PI * 2); ctx2.fill();
+  });
+  ctx2.fillStyle = "#8b949e"; ctx2.font = "11px monospace";
+  ctx2.fillText(`Jaccard J -> ${maxJ.toFixed(2)}`, W2 - 128, H2 - 10);
+  ctx2.fillText(`Z=${maxZ.toFixed(1)}`, 4, 20);
+}
+
+function renderStatsVerdict(alpha, rSq, meanZ, clustPct, rHalf, M, winSlice, s, e, isAutoSweep) 
+{
+
   const topItem = winSlice[0];
   const heroA = topItem ? ALL_FILES[topItem.p.a].label.split("/").pop() : "N/A";
   const heroB = topItem ? ALL_FILES[topItem.p.b].label.split("/").pop() : "N/A";
@@ -1394,14 +1460,16 @@ function exportConsolidatedStatsPDF() {
   const snapRows = snaps.map((sn, i) => `<tr><td>${i + 1}</td><td>${sn.range}</td><td>α=${sn.alpha} (R²=${sn.rSq})</td><td>Z=${sn.meanZ}</td><td>${sn.clustPct}%</td><td>${sn.hero}</td></tr>`).join("");
   const pairRows = LAST_STATS_STATE.winSlice.slice(0, 60).map((d, i) => `<tr><td>#${LAST_STATS_STATE.s + i}</td><td>${ALL_FILES[d.p.a].label} ↔ ${ALL_FILES[d.p.b].label}</td><td>${d.k}</td><td>${d.jaccard.toFixed(3)}</td><td>${d.zScore.toFixed(2)}</td><td>${d.p.shared.slice(0, 5).map(x => x.sym).join(", ")}</td></tr>`).join("");
 
-  const w = window.open("", "_blank");
-  w.document.write(`<html><head><title>Master Architecture Atlas — Consolidated Statistical Report</title><style>body{font-family:sans-serif;padding:24px;color:#111}table{width:100%;border-collapse:collapse;margin:12px 0;font-size:12px}th,td{border:1px solid #ccc;padding:6px;text-align:left}th{background:#f3f4f6}</style></head><body>` +
+  const reportHtml = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Master Architecture Atlas — Consolidated Statistical Report</title><style>body{font-family:sans-serif;padding:24px;color:#111}table{width:100%;border-collapse:collapse;margin:12px 0;font-size:12px}th,td{border:1px solid #ccc;padding:6px;text-align:left}th{background:#f3f4f6}</style></head><body>` +
     `<h1>Master Architecture Atlas — Consolidated Coupling &amp; Decay Report</h1><p><strong>Consolidated Final Verdict:</strong> ${finalVerdict}</p>` +
     `<h2>1. Captured Horizon Instances (${snaps.length})</h2><table><thead><tr><th>#</th><th>Rank Range</th><th>Decay Slope &amp; Fit</th><th>Mean Z</th><th>Cluster %</th><th>Lead Protagonist Pair</th></tr></thead><tbody>${snapRows}</tbody></table>` +
     `<h2>2. Active Window File-Pair Breakdown (${LAST_STATS_STATE.range}, Top 60)</h2><table><thead><tr><th>Rank</th><th>File Pair</th><th>Shared</th><th>Jaccard J</th><th>Z-Score</th><th>Top Shared Symbols</th></tr></thead><tbody>${pairRows}</tbody></table>` +
-    `<script>window.print();<\/script></body></html>`);
-  w.document.close();
+    `<script>window.onload=function(){window.print();};<\/script></body></html>`;
+  const url = URL.createObjectURL(new Blob([reportHtml], { type: "text/html;charset=utf-8" }));
+  const w = window.open(url, "_blank");
+  if (!w) { const a = document.createElement("a"); a.href = url; a.download = "Master-Architecture-Atlas-Report.html"; a.click(); }
 }
+
 
 document.getElementById("stats-scatter-canvas").addEventListener("click", e => {
   const rect = e.target.getBoundingClientRect();
