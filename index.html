@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>       
-<meta charset="utf-8">
+<meta charset="utf-8">  
 <title>Master Architecture Atlas — Bidirectional Cross-Repo Symbol &amp; Multi-PDF Mapper</title>
 <style>
   * { box-sizing: border-box; }
@@ -1038,6 +1038,7 @@ window.addEventListener("DOMContentLoaded", () => {
         <li><strong>Coupling Half-Life (r<sub>1/2</sub>) &amp; Quarter-Life (r<sub>1/4</sub>):</strong> Rank where shared symbols drop to <code>&le;50%</code> and <code>&le;25%</code> of peak <code>S(1)</code>. Small <code>r<sub>1/2</sub></code> = tightly concentrated core nucleus; large <code>r<sub>1/2</sub></code> = broad shared vocabulary.</li>
         <li><strong>Log-Log Power-Law Slope (&alpha;) &amp; R&sup2;:</strong> Fits <code>ln S(r) = ln C &minus; &alpha; ln r</code> over slider window <code>[1 .. R<sub>win</sub>]</code>. Steep <code>&alpha; &ge; 0.65</code> = modular isolation; gentle <code>&alpha; &le; 0.35</code> = dense coupling. <code>R&sup2; &ge; 0.85</code> = smooth hierarchy; low <code>R&sup2;</code> = sharp subsystem cliffs.</li>
         <li><strong>Jaccard (J) &amp; Hypergeometric Z-Score Confidence:</strong> Guards against large-file coincidence! <code>Z = (|W<sub>A</sub>&cap;W<sub>B</sub>| &minus; &mu;<sub>rand</sub>) / &sigma;<sub>rand</sub></code> where <code>&mu;<sub>rand</sub> = |W<sub>A</sub>|&middot;|W<sub>B</sub>|/V</code>. <code>Z &ge; 5.0</code> (&gt;99.9999% confidence) confirms genuine architectural coupling; <code>Z &lt; 2.5</code> warns of size-biased boilerplate noise.</li>
+        <li><strong>Interactive Graph Navigation &amp; Scale Calibration:</strong> Scroll mouse wheel (or click <code>+</code>/<code>&minus;</code>) to zoom; <strong>click-and-drag</strong> (or press Arrow keys) to pan Left/Right/Up/Down. Toggle <strong>Auto-Calibrate</strong> to stretch/compress axis ticks to your exact zoomed viewport, or <strong>Fixed</strong> to preserve global scale. Click any curve point or scatter dot to inspect its exact <code>(X, Y)</code> coordinates and IDF-weighted symbols before opening Room 2.</li>
       </ul>
     </div>
 
@@ -1104,13 +1105,16 @@ window.addEventListener("DOMContentLoaded", () => {
       <div style="background:rgba(13,17,23,0.75);border:1px solid #30363d;border-radius:8px;padding:10px;">
         <div style="display:flex;justify-content:space-between;align-items:center;font-size:12px;color:#8b949e;margin-bottom:6px;">
           <span>Rank-Decay S(r) (Wheel Zoom / Click Rank)</span>
-          <span><button onclick="zoomStatsChart(1, 1.5)">+</button> <button onclick="zoomStatsChart(1, 0.67)">&minus;</button> <button onclick="zoomStatsChart(1, 0)">1&times;</button></span>
+          
+          <span><button id="scale-cal-btn-1" onclick="toggleScaleCalibration()" title="Toggle Auto-Stretching Axis Ticks vs Fixed Global Scale">📏 Auto Scale</button> <button onclick="zoomStatsChart(1, 1.5)">+</button> <button onclick="zoomStatsChart(1, 0.67)">&minus;</button> <button onclick="zoomStatsChart(1, 0)">1&times;</button></span>
+
         </div>
         <canvas id="stats-decay-canvas" width="600" height="270" style="width:100%;height:270px;display:block;cursor:crosshair;"></canvas>
       </div>
       <div style="background:rgba(13,17,23,0.75);border:1px solid #30363d;border-radius:8px;padding:10px;">
         <div style="display:flex;justify-content:space-between;align-items:center;font-size:12px;color:#8b949e;margin-bottom:6px;">
           <span>Confidence Scatter: J vs. Z (Wheel Zoom / Click Dot)</span>
+          <button id="scale-cal-btn-2" onclick="toggleScaleCalibration()">📏 Auto Scale</button>
           <span><button onclick="zoomStatsChart(2, 1.5)">+</button> <button onclick="zoomStatsChart(2, 0.67)">&minus;</button> <button onclick="zoomStatsChart(2, 0)">1&times;</button></span>
         </div>
         <canvas id="stats-scatter-canvas" width="600" height="270" style="width:100%;height:270px;display:block;cursor:pointer;"></canvas>
@@ -1404,24 +1408,23 @@ function recomputeStatsLab() {
 function renderStatsCanvases(winSlice, rHalf, rQtr, alpha, sMax) {
   const c1 = document.getElementById("stats-decay-canvas");
   const ctx1 = c1.getContext("2d");
-  const W1 = c1.width, H1 = c1.height, pad = 36;
+  const W1 = c1.width, H1 = c1.height, pad = 42;
   const plotW1 = W1 - pad - 12, plotH1 = H1 - pad - 10;
   ctx1.clearRect(0, 0, W1, H1);
   ctx1.strokeStyle = "#30363d";
   ctx1.strokeRect(pad, 10, plotW1, plotH1);
 
-  ctx1.save();
-  ctx1.beginPath();
-  ctx1.rect(pad, 10, plotW1, plotH1);
-  ctx1.clip();
-
   const n = winSlice.length;
-  const scaleW1 = plotW1 * (typeof CHART1_ZOOM === "number" ? CHART1_ZOOM : 1);
+  const z1 = typeof CHART1_ZOOM === "number" ? CHART1_ZOOM : 1;
+  const scaleW1 = plotW1 * z1, scaleH1 = plotH1 * (AUTO_SCALE_CAL ? Math.min(4, z1) : 1);
+
+  ctx1.save();
+  ctx1.beginPath(); ctx1.rect(pad, 10, plotW1, plotH1); ctx1.clip();
   if (n >= 2) {
     ctx1.beginPath(); ctx1.strokeStyle = "#3fb950"; ctx1.lineWidth = 2.4;
     winSlice.forEach((d, idx) => {
-      const x = pad + (idx / (n - 1)) * scaleW1;
-      const y = 10 + (1 - d.k / Math.max(1, sMax)) * plotH1;
+      const x = pad + PAN1_X + (idx / (n - 1)) * scaleW1;
+      const y = 10 + PAN1_Y + (1 - d.k / Math.max(1, sMax)) * scaleH1;
       idx === 0 ? ctx1.moveTo(x, y) : ctx1.lineTo(x, y);
     });
     ctx1.stroke();
@@ -1429,28 +1432,33 @@ function renderStatsCanvases(winSlice, rHalf, rQtr, alpha, sMax) {
     ctx1.beginPath(); ctx1.strokeStyle = "#58a6ff"; ctx1.setLineDash([4, 4]);
     winSlice.forEach((_, idx) => {
       const pred = sMax * Math.pow(STATS_RANGE_START + idx, -alpha);
-      const x = pad + (idx / (n - 1)) * scaleW1;
-      const y = 10 + (1 - Math.min(sMax, pred) / Math.max(1, sMax)) * plotH1;
+      const x = pad + PAN1_X + (idx / (n - 1)) * scaleW1;
+      const y = 10 + PAN1_Y + (1 - Math.min(sMax, pred) / Math.max(1, sMax)) * scaleH1;
       idx === 0 ? ctx1.moveTo(x, y) : ctx1.lineTo(x, y);
     });
     ctx1.stroke(); ctx1.setLineDash([]);
   }
-
   [[rHalf, "#d29922", "r1/2"], [rQtr, "#ff7b72", "r1/4"]].forEach(([rk, col, lbl]) => {
     if (rk >= STATS_RANGE_START && rk <= STATS_RANGE_END && n >= 2) {
-      const mx = pad + ((rk - STATS_RANGE_START) / (n - 1)) * scaleW1;
+      const mx = pad + PAN1_X + ((rk - STATS_RANGE_START) / (n - 1)) * scaleW1;
       ctx1.strokeStyle = col;
       ctx1.beginPath(); ctx1.moveTo(mx, 10); ctx1.lineTo(mx, H1 - pad); ctx1.stroke();
       ctx1.fillStyle = col; ctx1.font = "11px monospace";
-      ctx1.fillText(`${lbl}=#${rk}`, Math.min(W1 - 78, mx + 4), 24);
+      ctx1.fillText(`${lbl}=#${rk}`, Math.min(W1 - 78, Math.max(pad + 2, mx + 4)), 24);
     }
   });
   ctx1.restore();
 
-  ctx1.fillStyle = "#8b949e"; ctx1.font = "11px monospace";
-  ctx1.fillText(`S(1)=${sMax}`, 4, 20);
-  ctx1.fillText(`Rank #${STATS_RANGE_START}..#${STATS_RANGE_END} (${(CHART1_ZOOM || 1).toFixed(1)}x)`, pad, H1 - 10);
+  // Calibrated X/Y Axis Ticks for Left Graph
+  ctx1.fillStyle = "#8b949e"; ctx1.font = "10px monospace";
+  const visStartIdx = Math.max(0, Math.min(n - 1, Math.round((-PAN1_X / Math.max(1, scaleW1)) * (n - 1))));
+  const visEndIdx = Math.max(visStartIdx, Math.min(n - 1, Math.round(((plotW1 - PAN1_X) / Math.max(1, scaleW1)) * (n - 1))));
+  const visTopS = Math.max(1, Math.round(sMax * (1 - (-PAN1_Y) / Math.max(1, scaleH1))));
+  ctx1.fillText(`S=${visTopS}`, 4, 20);
+  ctx1.fillText(`#${STATS_RANGE_START + visStartIdx}`, pad, H1 - 10);
+  ctx1.fillText(`#${STATS_RANGE_START + visEndIdx} (${z1.toFixed(1)}x)`, W1 - 115, H1 - 10);
 
+  // Right Scatter Canvas
   const c2 = document.getElementById("stats-scatter-canvas");
   const ctx2 = c2.getContext("2d");
   const W2 = c2.width, H2 = c2.height;
@@ -1459,27 +1467,33 @@ function renderStatsCanvases(winSlice, rHalf, rQtr, alpha, sMax) {
   ctx2.strokeStyle = "#30363d";
   ctx2.strokeRect(pad, 10, plotW2, plotH2);
 
-  ctx2.save();
-  ctx2.beginPath();
-  ctx2.rect(pad, 10, plotW2, plotH2);
-  ctx2.clip();
+  const z2 = typeof CHART2_ZOOM === "number" ? CHART2_ZOOM : 1;
+  const rawMaxJ = Math.max(0.25, ...winSlice.map(d => d.jaccard));
+  const rawMaxZ = Math.max(6, ...winSlice.map(d => d.zScore));
+  const dispMaxJ = AUTO_SCALE_CAL ? Math.max(0.05, rawMaxJ / z2) : rawMaxJ;
+  const dispMaxZ = AUTO_SCALE_CAL ? Math.max(3, rawMaxZ / z2) : rawMaxZ;
+  const scaleW2 = AUTO_SCALE_CAL ? plotW2 : plotW2 * z2;
+  const scaleH2 = AUTO_SCALE_CAL ? plotH2 : plotH2 * z2;
 
-  const zoom2 = typeof CHART2_ZOOM === "number" ? CHART2_ZOOM : 1;
-  const maxJ = Math.max(0.05, Math.max(0.25, ...winSlice.map(d => d.jaccard)) / zoom2);
-  const maxZ = Math.max(3, Math.max(6, ...winSlice.map(d => d.zScore)) / zoom2);
+  ctx2.save();
+  ctx2.beginPath(); ctx2.rect(pad, 10, plotW2, plotH2); ctx2.clip();
   STATS_SCATTER_POINTS = [];
   winSlice.forEach((d, idx) => {
-    const px = pad + (d.jaccard / maxJ) * plotW2;
-    const py = 10 + (1 - Math.max(0, d.zScore) / maxZ) * plotH2;
+    const px = pad + PAN2_X + (d.jaccard / dispMaxJ) * scaleW2;
+    const py = 10 + PAN2_Y + (1 - Math.max(0, d.zScore) / dispMaxZ) * scaleH2;
     STATS_SCATTER_POINTS.push({ px, py, origIdx: d.origIdx, cacheIdx: STATS_RANGE_START - 1 + idx });
     ctx2.fillStyle = d.zScore >= 5 ? "#3fb950" : (d.zScore >= 2.5 ? "#58a6ff" : "#d29922");
     ctx2.beginPath(); ctx2.arc(px, py, 3.6, 0, Math.PI * 2); ctx2.fill();
   });
   ctx2.restore();
 
-  ctx2.fillStyle = "#8b949e"; ctx2.font = "11px monospace";
-  ctx2.fillText(`Jaccard J -> ${maxJ.toFixed(2)} (${zoom2.toFixed(1)}x)`, W2 - 165, H2 - 10);
-  ctx2.fillText(`Z=${maxZ.toFixed(1)}`, 4, 20);
+  ctx2.fillStyle = "#8b949e"; ctx2.font = "10px monospace";
+  const minJAxis = Math.max(0, (-PAN2_X / Math.max(1, scaleW2)) * dispMaxJ);
+  const maxJAxis = Math.max(minJAxis + 0.01, ((plotW2 - PAN2_X) / Math.max(1, scaleW2)) * dispMaxJ);
+  const maxZAxis = Math.max(1, dispMaxZ * (1 - (-PAN2_Y) / Math.max(1, scaleH2)));
+  ctx2.fillText(`Z=${maxZAxis.toFixed(1)}`, 4, 20);
+  ctx2.fillText(`J=${minJAxis.toFixed(2)}`, pad, H2 - 10);
+  ctx2.fillText(`J=${maxJAxis.toFixed(2)} (${z2.toFixed(1)}x)`, W2 - 125, H2 - 10);
 }
 
 
@@ -1579,10 +1593,40 @@ function exportConsolidatedStatsPDF() {
 
 
 let CHART1_ZOOM = 1, CHART2_ZOOM = 1;
+let PAN1_X = 0, PAN1_Y = 0, PAN2_X = 0, PAN2_Y = 0;
+let AUTO_SCALE_CAL = true;
+let SYM_IDF_MAP = {};
+
+function computeSymIdf() {
+  const docFreq = {};
+  const N = Math.max(2, Object.keys(ALL_FILES).length);
+  ALL_PAIRS.forEach(p => p.shared.forEach(s => { docFreq[s.sym] = (docFreq[s.sym] || 0) + 1; }));
+  SYM_IDF_MAP = {};
+  Object.keys(docFreq).forEach(sym => { SYM_IDF_MAP[sym] = Math.log(N / Math.max(1, docFreq[sym])); });
+}
+
+function getWeightedSyms(sharedArr, limit = 6) {
+  if (!Object.keys(SYM_IDF_MAP).length) computeSymIdf();
+  return [...sharedArr].sort((a, b) => (SYM_IDF_MAP[b.sym] || 0) - (SYM_IDF_MAP[a.sym] || 0)).slice(0, limit);
+}
+
+function toggleScaleCalibration() {
+  AUTO_SCALE_CAL = !AUTO_SCALE_CAL;
+  ["scale-cal-btn-1", "scale-cal-btn-2"].forEach(id => {
+    const b = document.getElementById(id);
+    if (b) b.textContent = AUTO_SCALE_CAL ? "📏 Auto Scale" : "📏 Fixed Scale";
+  });
+  if (LAST_STATS_STATE) onStatsSliderMove(STATS_RANGE_END, false);
+}
 
 function zoomStatsChart(which, factor) {
-  if (which === 1) CHART1_ZOOM = factor === 0 ? 1 : Math.max(1, Math.min(16, CHART1_ZOOM * factor));
-  else CHART2_ZOOM = factor === 0 ? 1 : Math.max(1, Math.min(16, CHART2_ZOOM * factor));
+  if (which === 1) {
+    CHART1_ZOOM = factor === 0 ? 1 : Math.max(1, Math.min(20, CHART1_ZOOM * factor));
+    if (factor === 0) { PAN1_X = 0; PAN1_Y = 0; }
+  } else {
+    CHART2_ZOOM = factor === 0 ? 1 : Math.max(1, Math.min(20, CHART2_ZOOM * factor));
+    if (factor === 0) { PAN2_X = 0; PAN2_Y = 0; }
+  }
   if (LAST_STATS_STATE) onStatsSliderMove(STATS_RANGE_END, false);
 }
 
@@ -1592,42 +1636,43 @@ function showDotPreviewCard(item, rankNum) {
   const btn = document.getElementById("stats-dot-jump-btn");
   const fA = ALL_FILES[item.p.a]?.label || item.p.a;
   const fB = ALL_FILES[item.p.b]?.label || item.p.b;
-  const syms = item.p.shared.slice(0, 6).map(s => `<code>${s.sym}</code>`).join(", ");
+  const syms = getWeightedSyms(item.p.shared, 6).map(s => `<code>${s.sym}</code>`).join(", ");
   info.innerHTML = `<strong style="color:#d29922;">Rank #${rankNum}</strong> &bull; <strong>${fA}</strong> &harr; <strong>${fB}</strong><br>` +
-    `Shared: <strong style="color:#3fb950;">${item.k}</strong> | Jaccard (X): <strong>${item.jaccard.toFixed(3)}</strong> | Z-Score (Y): <strong style="color:#58a6ff;">${item.zScore.toFixed(2)}</strong> | Top Symbols: ${syms}`;
+    `Shared: <strong style="color:#3fb950;">${item.k}</strong> | Jaccard (X): <strong>${item.jaccard.toFixed(3)}</strong> | Z-Score (Y): <strong style="color:#58a6ff;">${item.zScore.toFixed(2)}</strong> | High-IDF Symbols: ${syms}`;
   btn.onclick = () => { closeStatsLab(); inspectPair(item.origIdx); };
   box.style.display = "flex";
 }
 
 ["stats-decay-canvas", "stats-scatter-canvas"].forEach((cid, i) => {
-  document.getElementById(cid).addEventListener("wheel", e => {
-    e.preventDefault();
-    zoomStatsChart(i + 1, e.deltaY < 0 ? 1.35 : 0.75);
-  }, { passive: false });
-});
-
-document.getElementById("stats-decay-canvas").addEventListener("click", e => {
-  if (!LAST_STATS_STATE || !LAST_STATS_STATE.winSlice.length) return;
-  const rect = e.target.getBoundingClientRect();
-  const sx = (e.clientX - rect.left) * (e.target.width / rect.width);
-  const pad = 36, plotW = (e.target.width - pad - 12) * CHART1_ZOOM;
-  const frac = Math.max(0, Math.min(1, (sx - pad) / Math.max(1, plotW)));
-  const idx = Math.min(LAST_STATS_STATE.winSlice.length - 1, Math.round(frac * (LAST_STATS_STATE.winSlice.length - 1)));
-  showDotPreviewCard(LAST_STATS_STATE.winSlice[idx], STATS_RANGE_START + idx);
-});
-
-document.getElementById("stats-scatter-canvas").addEventListener("click", e => {
-  const rect = e.target.getBoundingClientRect();
-  const sx = (e.clientX - rect.left) * (e.target.width / rect.width);
-  const sy = (e.clientY - rect.top) * (e.target.height / rect.height);
-  let best = null, bestDist = 225;
-  STATS_SCATTER_POINTS.forEach(pt => {
-    const d2 = (pt.px - sx) ** 2 + (pt.py - sy) ** 2;
-    if (d2 < bestDist) { bestDist = d2; best = pt; }
+  const cv = document.getElementById(cid);
+  let dragging = false, lastX = 0, lastY = 0, moved = false;
+  cv.addEventListener("wheel", e => { e.preventDefault(); zoomStatsChart(i + 1, e.deltaY < 0 ? 1.35 : 0.75); }, { passive: false });
+  cv.addEventListener("mousedown", e => { dragging = true; moved = false; lastX = e.clientX; lastY = e.clientY; });
+  window.addEventListener("mousemove", e => {
+    if (!dragging) return;
+    const dx = e.clientX - lastX, dy = e.clientY - lastY;
+    if (Math.abs(dx) + Math.abs(dy) > 3) moved = true;
+    lastX = e.clientX; lastY = e.clientY;
+    if (i === 0) { PAN1_X += dx; PAN1_Y += dy; } else { PAN2_X += dx; PAN2_Y += dy; }
+    if (LAST_STATS_STATE) onStatsSliderMove(STATS_RANGE_END, false);
   });
-  if (best && STATS_FILTERED_CACHE[best.cacheIdx]) {
-    showDotPreviewCard(STATS_FILTERED_CACHE[best.cacheIdx], best.cacheIdx + 1);
-  }
+  window.addEventListener("mouseup", () => { dragging = false; });
+  cv.addEventListener("click", e => {
+    if (moved) return;
+    const rect = cv.getBoundingClientRect();
+    const sx = (e.clientX - rect.left) * (cv.width / rect.width);
+    const sy = (e.clientY - rect.top) * (cv.height / rect.height);
+    if (i === 0 && LAST_STATS_STATE?.winSlice.length) {
+      const pad = 42, plotW = (cv.width - pad - 12) * CHART1_ZOOM;
+      const frac = Math.max(0, Math.min(1, (sx - pad - PAN1_X) / Math.max(1, plotW)));
+      const idx = Math.min(LAST_STATS_STATE.winSlice.length - 1, Math.round(frac * (LAST_STATS_STATE.winSlice.length - 1)));
+      showDotPreviewCard(LAST_STATS_STATE.winSlice[idx], STATS_RANGE_START + idx);
+    } else if (i === 1) {
+      let best = null, bestDist = 225;
+      STATS_SCATTER_POINTS.forEach(pt => { const d2 = (pt.px - sx) ** 2 + (pt.py - sy) ** 2; if (d2 < bestDist) { bestDist = d2; best = pt; } });
+      if (best && STATS_FILTERED_CACHE[best.cacheIdx]) showDotPreviewCard(STATS_FILTERED_CACHE[best.cacheIdx], best.cacheIdx + 1);
+    }
+  });
 });
 
 
